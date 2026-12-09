@@ -14,7 +14,8 @@ version = "0.1.0"
 requires-python = ">=3.12"
 
 [tool.setuptools]
-packages = ["src"]
+package-dir = {"" = "src"}
+packages = ["password_studio"]
 
 # ==============================
 # Ruff
@@ -40,7 +41,7 @@ line-ending = "auto"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["."]
+pythonpath = ["src"]
 python_files = ["test_*.py"]
 python_functions = ["test_*"]
 addopts = "-v --strict-markers"
@@ -50,7 +51,7 @@ addopts = "-v --strict-markers"
 # ==============================
 
 [tool.coverage.run]
-source = ["src"]
+source = ["password_studio"]
 branch = true
 
 [tool.coverage.report]

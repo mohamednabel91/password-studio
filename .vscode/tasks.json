@@ -53,7 +53,7 @@
             "args": [
                 "-m",
                 "pytest",
-                "--cov=src",
+                "--cov=password_studio",
                 "--cov-report=term-missing"
             ],
             "options": {
@@ -161,7 +161,7 @@
             "args": [
                 "-m",
                 "pytest",
-                "--cov=src",
+                "--cov=password_studio",
                 "--cov-report=html",
                 "-q"
             ],

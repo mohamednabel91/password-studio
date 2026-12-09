@@ -1,7 +1,6 @@
 # Password Studio
 
-A reusable Python project template with a preconfigured development,
-testing, linting, formatting, and debugging environment.
+A password generator with configurable character sets and a strength estimate.
 
 ## Features
 
@@ -25,10 +24,11 @@ password-studio/
 ├── scratch/
 │   └── README.md
 ├── src/
-│   ├── __init__.py
-│   └── main.py
+│   └── password_studio/
+│       ├── __init__.py
+│       └── generator.py
 ├── tests/
-│   └── test_main.py
+│   └── test_generator.py
 ├── .env.example
 ├── .gitignore
 ├── pyproject.toml
@@ -63,13 +63,21 @@ Install dependencies:
 
 ```powershell
 python -m pip install -r requirements-dev.txt
+python -m pip install -e .
 ```
 
-## Run the Application
+## Generator API
 
-```powershell
-python -m src.main
+Import the generator into Python code:
+
+```python
+from password_studio.generator import generate_password, strength_bits
 ```
+
+Both functions accept a length from 8 to 64 and the same options. Symbols are
+enabled by default and use the six characters `-_.+:=`. Set
+`avoid_ambiguous=True` to exclude `0O1lI|`. The strength estimate uses the most
+likely possible password for the selected length and options.
 
 ## Code Quality
 
@@ -87,7 +95,7 @@ python -m pytest -v
 ## Code Coverage
 
 ```powershell
-python -m pytest --cov=src --cov-report=term-missing
+python -m pytest --cov=password_studio --cov-report=term-missing
 ```
 
 ## VS Code Tasks
@@ -120,14 +128,7 @@ pushed by mistake. Ruff and pytest skip it too.
 Available VS Code debug configurations:
 
 - Python: Current File
-- Python: Main Module
 - Python: Debug Tests
-
-## Usage
-
-Use this template as a starting point for new Python projects.
-Update the source code, dependencies, tests, and documentation
-to match your project requirements.
 
 ---
 

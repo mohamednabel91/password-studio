@@ -11,15 +11,6 @@
             "justMyCode": true
         },
         {
-            "name": "Python: Main Module",
-            "type": "debugpy",
-            "request": "launch",
-            "module": "src.main",
-            "console": "integratedTerminal",
-            "cwd": "${workspaceFolder}",
-            "justMyCode": true
-        },
-        {
             "name": "Python: Debug Tests",
             "type": "debugpy",
             "request": "launch",
