@@ -13,11 +13,13 @@ From the repo root, use the project Python environment:
 
     .venv\Scripts\python.exe -B design/build_icons.py
 
-Pass --out DIR to write the exports elsewhere without touching the package.
+Pass --out DIR to select an export directory. Add --check to compare its
+exports with the rendered bytes without writing files.
 """
 
 import argparse
 import struct
+import sys
 from pathlib import Path
 
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QRectF, Qt
@@ -69,7 +71,7 @@ def dib_bytes(image: QImage) -> bytes:
     return header + b"".join(rows) + mask_row * size
 
 
-def write_ico(path: Path, images: dict[int, QImage]) -> None:
+def ico_bytes(images: dict[int, QImage]) -> bytes:
     frames = []
     for size in SIZES:
         # PNG for 256 px (Vista+ standard), DIB for the smaller frames.
@@ -83,16 +85,15 @@ def write_ico(path: Path, images: dict[int, QImage]) -> None:
         entries += struct.pack("<BBBBHHII", dim, dim, 0, 0, 1, 32, len(data), offset)
         blobs += data
         offset += len(data)
-    path.write_bytes(head + entries + blobs)
+    return head + entries + blobs
 
 
-def main() -> None:
-    """Write the selected icon exports to the requested directory."""
+def main() -> int:
+    """Write or verify exports in the selected directory."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=ASSETS, help="Export directory")
-    out = parser.parse_args().out
-    png_dir = out / "png"
-    png_dir.mkdir(parents=True, exist_ok=True)
+    parser.add_argument("--check", action="store_true", help="Verify without writing")
+    args = parser.parse_args()
 
     master = (ASSETS / f"{NAME}.svg").read_text(encoding="utf-8")
     images = {}
@@ -101,9 +102,31 @@ def main() -> None:
         if size in (16, 24):
             svg = (ASSETS / f"{NAME}-{size}.svg").read_text(encoding="utf-8")
         images[size] = render(svg, size)
-        (png_dir / f"{NAME}-{size}.png").write_bytes(png_bytes(images[size]))
-    write_ico(out / f"{NAME}.ico", images)
+
+    exports = {
+        args.out / "png" / f"{NAME}-{size}.png": png_bytes(image)
+        for size, image in images.items()
+    }
+    exports[args.out / f"{NAME}.ico"] = ico_bytes(images)
+    if not args.check:
+        (args.out / "png").mkdir(parents=True, exist_ok=True)
+        for path, data in exports.items():
+            path.write_bytes(data)
+        return 0
+
+    failures = 0
+    for path, data in exports.items():
+        try:
+            same = path.read_bytes() == data
+        except FileNotFoundError:
+            print(f"Missing icon export: {path}", file=sys.stderr)
+            failures += 1
+        else:
+            if not same:
+                print(f"Different icon export: {path}", file=sys.stderr)
+                failures += 1
+    return int(failures > 0)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

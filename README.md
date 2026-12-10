@@ -22,6 +22,7 @@ password-studio/
 │   ├── tasks.json
 │   └── extensions.json
 ├── design/
+│   ├── build_icons.py
 │   └── indigo/
 │       ├── build_theme.py
 │       ├── check_tokens.py
@@ -34,6 +35,7 @@ password-studio/
 │       ├── __init__.py
 │       ├── __main__.py
 │       ├── app.py
+│       ├── app_icon/  (SVG, PNG and ICO)
 │       ├── assets/
 │       │   ├── dark.qss
 │       │   ├── icons/
@@ -46,6 +48,7 @@ password-studio/
 │       ├── recent.py
 │       └── theme.py
 ├── tests/
+│   ├── test_app_icon.py
 │   ├── test_copy_session.py
 │   ├── test_generator.py
 │   ├── test_main_window.py
@@ -130,6 +133,23 @@ the QSS template, or the icon definitions:
 The build checks contrast before writing the two stylesheets and themed SVGs
 to `src/password_studio/assets`. Use `--out` to generate to a separate
 directory for comparison.
+
+## Application Icon
+
+The Keyhole Shield assets in `src/password_studio/app_icon/` include the SVG
+master, dedicated 16 and 24 px SVGs, seven PNG exports and a multi-size Windows
+ICO. The application loads the packaged ICO at startup.
+
+From the repo root, regenerate the exports or verify them without writing:
+
+```powershell
+.\.venv\Scripts\python.exe -B design/build_icons.py
+.\.venv\Scripts\python.exe -B design/build_icons.py --check
+```
+
+Use `--out DIR` to generate or check exports in another directory.
+`tests/test_app_icon.py` checks the packaged frames, startup icon setup and
+read-only verification.
 
 ## Generator API
 

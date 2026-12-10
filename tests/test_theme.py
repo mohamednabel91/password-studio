@@ -57,6 +57,11 @@ def qt_app():
     )
 
 
+def test_unknown_icon_name_has_a_clear_error():
+    with pytest.raises(FileNotFoundError, match="Unknown Indigo icon 'missing'"):
+        load_icon("missing", "light")
+
+
 @pytest.mark.parametrize("theme", ["light", "dark"])
 def test_theme_applies_and_loads_icons(qt_app, theme):
     messages = []

@@ -9,6 +9,8 @@
 
 """Verify that the packaged icon loads at application startup."""
 
+import subprocess
+import sys
 import tomllib
 from importlib.resources import files
 from pathlib import Path
@@ -56,24 +58,22 @@ def test_icon_package_data_and_ico_frames():
         ) == png.convertToFormat(QImage.Format.Format_ARGB32)
 
 
-def test_main_sets_packaged_icon_on_application_and_window(monkeypatch):
+def test_non_windows_main_sets_both_icons_before_show(monkeypatch):
     qt_app = QApplication.instance() or QApplication(
         ["password-studio", "-platform", "offscreen"]
     )
     window = app_module.MainWindow()
     steps = Mock()
     steps.create_app.return_value = qt_app
-    monkeypatch.setattr(app_module, "_set_windows_app_id", steps.set_app_id)
+    monkeypatch.setattr(app_module, "sys", SimpleNamespace(platform="linux", argv=[]))
+    monkeypatch.setattr(app_module, "ctypes", SimpleNamespace(OleDLL=steps.load_dll))
     monkeypatch.setattr(app_module, "QApplication", steps.create_app)
     monkeypatch.setattr(app_module, "MainWindow", lambda: window)
     monkeypatch.setattr(app_module, "CopySession", Mock())
     monkeypatch.setattr(app_module, "apply_theme", Mock())
     monkeypatch.setattr(qt_app, "clipboard", Mock())
-    show = Mock()
-    monkeypatch.setattr(window, "show", show)
 
     def check_icons():
-        show.assert_called_once()
         application_icon = qt_app.windowIcon()
         window_icon = window.windowIcon()
         expected_sizes = [(size, size) for size in SIZES]
@@ -82,21 +82,62 @@ def test_main_sets_packaged_icon_on_application_and_window(monkeypatch):
         ] == expected_sizes
         assert window_icon.cacheKey() == application_icon.cacheKey()
         assert not window_icon.pixmap(16, 16).isNull()
-        return 0
 
-    monkeypatch.setattr(qt_app, "exec", check_icons)
+    show = Mock(side_effect=check_icons)
+    monkeypatch.setattr(window, "show", show)
+    monkeypatch.setattr(qt_app, "exec", lambda: 0)
     previous_icon = qt_app.windowIcon()
     previous_name = qt_app.applicationName()
     previous_style = qt_app.style().objectName()
     try:
         assert app_module.main() == 0
-        assert [call[0] for call in steps.mock_calls] == ["set_app_id", "create_app"]
+        steps.create_app.assert_called_once_with([])
+        steps.load_dll.assert_not_called()
+        show.assert_called_once_with()
     finally:
         window.close()
         window.deleteLater()
         qt_app.setWindowIcon(previous_icon)
         qt_app.setApplicationName(previous_name)
         qt_app.setStyle(previous_style)
+
+
+def test_icon_generator_check_reports_drift_without_writing(tmp_path):
+    command = [sys.executable, "-B", str(ROOT / "design/build_icons.py")]
+
+    def check(*args):
+        return subprocess.run(
+            [*command, "--check", *args], capture_output=True, text=True, timeout=15
+        )
+
+    result = check()
+    assert result.returncode == 0, result.stderr
+    missing_dir = tmp_path / "absent"
+    result = check("--out", str(missing_dir))
+    assert result.returncode == 1
+    assert "Missing icon export:" in result.stderr
+    assert not missing_dir.exists()
+
+    subprocess.run([*command, "--out", str(tmp_path)], check=True, timeout=15)
+    assert check("--out", str(tmp_path)).returncode == 0
+    different = tmp_path / f"{NAME}.ico"
+    different.write_bytes(b"unexpected fixture bytes")
+    missing_png = tmp_path / "png" / f"{NAME}-16.png"
+    missing_png.unlink()
+    before = {
+        path.relative_to(tmp_path): (path.read_bytes(), path.stat().st_mtime_ns)
+        for path in tmp_path.rglob("*")
+        if path.is_file()
+    }
+    result = check("--out", str(tmp_path))
+    assert result.returncode == 1
+    assert f"Different icon export: {different}" in result.stderr
+    assert f"Missing icon export: {missing_png}" in result.stderr
+    assert {
+        path.relative_to(tmp_path): (path.read_bytes(), path.stat().st_mtime_ns)
+        for path in tmp_path.rglob("*")
+        if path.is_file()
+    } == before
 
 
 @pytest.mark.parametrize("error", [OSError, AttributeError])

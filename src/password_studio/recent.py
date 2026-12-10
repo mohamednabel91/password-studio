@@ -76,15 +76,17 @@ class RecentPasswords:
 
 
 class _RecentRow(QFrame):
-    def __init__(self, entry: RecentEntry, theme: str) -> None:
+    def __init__(self, entry: RecentEntry, theme: str, number: int) -> None:
         super().__init__()
         self.entry = entry
+        self._number = number
         self._theme = theme
         self.setProperty("role", "row")
         layout = QHBoxLayout(self)
         layout.setContentsMargins(8, 4, 8, 4)
         layout.setSpacing(6)
         self.value = QLabel()
+        self.value.setAccessibleName(f"Recent password {number}")
         self.value.setProperty("role", "mono")
         self.value.setTextFormat(Qt.TextFormat.PlainText)
         self.value.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
@@ -95,6 +97,7 @@ class _RecentRow(QFrame):
         self.reveal_button = self._button("Show recent password")
         self.reveal_button.setCheckable(True)
         self.copy_button = self._button("Copy recent password")
+        self.copy_button.setAccessibleName(f"Copy recent password {number}")
         layout.addWidget(self.value, 1)
         layout.addWidget(self.age)
         layout.addWidget(self.reveal_button)
@@ -126,7 +129,7 @@ class _RecentRow(QFrame):
         state = "shown" if shown else "hidden"
         self.value.setAccessibleDescription(f"{length} characters, {state}")
         name = "Hide recent password" if shown else "Show recent password"
-        self.reveal_button.setAccessibleName(name)
+        self.reveal_button.setAccessibleName(f"{name} {self._number}")
         self.reveal_button.setToolTip(name)
         self.reveal_button.setIcon(
             load_icon("eye-off" if shown else "eye", self._theme)
@@ -217,8 +220,8 @@ class CopySession(QObject):
     def _rebuild_rows(self) -> None:
         self._remove_rows()
         previous = self._window.clear_button
-        for entry in self._recent.entries:
-            row = _RecentRow(entry, self._window.theme)
+        for number, entry in enumerate(self._recent.entries, start=1):
+            row = _RecentRow(entry, self._window.theme, number)
             row.reveal_button.toggled.connect(
                 lambda shown, row=row: self._reveal(row, shown)
             )

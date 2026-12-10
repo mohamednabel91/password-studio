@@ -12,8 +12,8 @@
 from unittest.mock import Mock
 
 import pytest
-from PySide6.QtCore import QEvent, QMimeData, Qt
-from PySide6.QtGui import QKeyEvent
+from PySide6.QtCore import QEvent, QMimeData, QObject, Qt
+from PySide6.QtGui import QClipboard, QKeyEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel
 
@@ -274,6 +274,58 @@ def test_recent_reveal_tab_order_and_copy_leave_order_unchanged(session):
     assert controller._recent.entries == entries
     window.recent_toggle.setChecked(False)
     assert not any(row.reveal_button.isChecked() for row in controller._rows)
+
+
+def test_recent_accessible_names_follow_row_order_without_passwords(session):
+    window, _, controller, _ = session
+    window.recent_toggle.setChecked(True)
+    for length in range(16, 22):
+        window.length_slider.setValue(length)
+        window.copy_button.click()
+        assert len(controller._rows) == min(length - 15, 5)
+        for number, row in enumerate(controller._rows, start=1):
+            assert row.value.accessibleName() == f"Recent password {number}"
+            assert row.copy_button.accessibleName() == f"Copy recent password {number}"
+            assert (
+                row.reveal_button.accessibleName() == f"Show recent password {number}"
+            )
+            row.reveal_button.click()
+            assert (
+                row.reveal_button.accessibleName() == f"Hide recent password {number}"
+            )
+            for widget in (row.value, row.copy_button, row.reveal_button):
+                assert row.entry.password not in widget.accessibleName()
+            row.reveal_button.click()
+
+
+def test_real_qclipboard_copy_and_clear_offscreen(qt_app):
+    if qt_app.platformName() != "offscreen":
+        pytest.skip("An isolated Qt offscreen clipboard is required")
+    clipboard = qt_app.clipboard()
+    if not isinstance(clipboard, QClipboard):
+        pytest.skip("Qt offscreen did not provide a QClipboard")
+    parent = QObject()
+    managed = PasswordClipboard(clipboard, parent)
+    sample = "password-studio-clipboard-test-fixture"
+    try:
+        if not managed.copy(sample):
+            if not clipboard.ownsClipboard():
+                pytest.skip("Qt offscreen reports no QClipboard ownership on this host")
+            pytest.fail("Qt owns the clipboard but PasswordClipboard could not copy")
+
+        assert clipboard.ownsClipboard()
+        data = clipboard.mimeData()
+        assert data is not None
+        assert data.text() == sample
+        assert len(bytes(data.data(COPY_TOKEN_FORMAT))) == 16
+
+        assert managed.clear_if_owned()
+        cleared = clipboard.mimeData()
+        assert cleared is None or not cleared.hasText()
+        assert not managed.clear_if_owned()
+    finally:
+        # The offscreen plugin's clipboard is process-local.
+        clipboard.clear()
 
 
 def test_clear_masks_current_keeps_clipboard_and_its_timer(session):

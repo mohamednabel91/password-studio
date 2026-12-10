@@ -13,11 +13,13 @@ import json
 import os
 from pathlib import Path
 from string import punctuation
+from time import perf_counter
 
 import pytest
 from PySide6.QtCore import QEvent, Qt, qInstallMessageHandler
-from PySide6.QtGui import QKeyEvent
-from PySide6.QtWidgets import QApplication
+from PySide6.QtGui import QIcon, QKeyEvent
+from PySide6.QtTest import QSignalSpy, QTest
+from PySide6.QtWidgets import QApplication, QLabel
 
 from password_studio import main_window
 from password_studio.generator import SHELL_SAFE_SYMBOLS, strength_bits
@@ -54,6 +56,15 @@ def shown_text(window: MainWindow) -> str:
     return window.password_label.text().replace(WRAP_POINT, "")
 
 
+def character_count_texts(window: MainWindow) -> list[str]:
+    """Return every visible label text that reports a character count."""
+    return [
+        label.text()
+        for label in window.findChildren(QLabel)
+        if "characters" in label.text() and label.text()[0].isdigit()
+    ]
+
+
 def test_opens_with_the_approved_defaults(window):
     assert window.length_slider.value() == 16
     assert len(window.current_password()) == 16
@@ -63,7 +74,8 @@ def test_opens_with_the_approved_defaults(window):
         "avoid_ambiguous": False,
     }
     assert window.strength_label.text() == "Strength estimate ≈ 96 bits"
-    assert window.count_label.text() == "16 characters"
+    assert window.length_value.text() == "16 characters"
+    assert character_count_texts(window) == ["16 characters"]
     assert window.warning.isHidden()
     assert window.options_body.isHidden()
     assert window.recent_body.isHidden()
@@ -93,6 +105,15 @@ def test_show_button_reveals_and_hides_the_value(window):
     window.hide_password()
     assert shown_text(window) == MASK_CHARACTER * 16
     assert window.show_button.accessibleName() == "Show password"
+
+
+def test_strength_row_shows_bits_without_the_character_count(window):
+    assert window.strength_label.text() == "Strength estimate ≈ 96 bits"
+    assert "characters" not in window.strength_label.text()
+    window.length_slider.setValue(20)
+    assert "characters" not in window.strength_label.text()
+    assert window.strength_label.text().endswith("bits")
+    assert character_count_texts(window) == ["20 characters"]
 
 
 @pytest.mark.parametrize(("length", "warned"), [(8, True), (11, True), (12, False)])
@@ -160,12 +181,57 @@ def test_length_changes_wait_then_generate_once(window, monkeypatch):
     for length in (17, 18, 19, 20):
         window.length_slider.setValue(length)
     assert calls == []
-    assert window.count_label.text() == "20 characters"
+    assert character_count_texts(window) == ["20 characters"]
+    assert window.length_value.text() == "20 characters"
+    bits = strength_bits(20, symbols=True, shell_safe=True, avoid_ambiguous=False)
+    assert window.strength_label.text() == f"Strength estimate ≈ {round(bits)} bits"
 
     assert len(window.current_password()) == 20
     assert len(calls) == 1
     window.flush_pending()
     assert len(calls) == 1
+
+
+def test_slider_waits_before_regenerating_on_timer(window):
+    fired_at = []
+    signal = window._regenerate_timer.timeout
+    signal.connect(lambda: fired_at.append(perf_counter()))
+    timeout = QSignalSpy(signal)
+    before = window._password
+    started = perf_counter()
+    window.length_slider.setValue(20)
+    assert window._password == before
+    assert not fired_at
+
+    QTest.qWait(125)
+    if perf_counter() - started < 0.245:
+        assert not fired_at
+        assert window._password == before
+    assert fired_at or timeout.wait(3_000)
+    assert len(fired_at) == 1
+    assert fired_at[0] - started >= 0.245
+    assert len(window._password) == 20
+
+
+def test_message_icons_render_at_widget_scale(window):
+    for widget, size in (
+        (window.warning.icon, 16),
+        (window.copy_notice.icon, 16),
+        (window.copy_failure.icon, 16),
+        (window.recent_note_icon, 14),
+    ):
+        assert (widget.width(), widget.height()) == (size, size)
+        assert isinstance(widget._icon, QIcon)
+        pixmap = widget.grab()
+        assert not pixmap.isNull()
+        assert pixmap.devicePixelRatio() == widget.devicePixelRatioF()
+        assert abs(pixmap.width() - size * widget.devicePixelRatioF()) <= 1
+        image = pixmap.toImage()
+        assert any(
+            image.pixel(x, y) != image.pixel(0, 0)
+            for y in range(image.height())
+            for x in range(image.width())
+        )
 
 
 def test_copy_flushes_pending_length_before_signalling(window):

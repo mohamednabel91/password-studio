@@ -10,7 +10,15 @@
 """Build the Indigo password window and link it to the generator."""
 
 from PySide6.QtCore import QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QFont, QGuiApplication, QKeyEvent, QMouseEvent
+from PySide6.QtGui import (
+    QFont,
+    QGuiApplication,
+    QIcon,
+    QKeyEvent,
+    QMouseEvent,
+    QPainter,
+    QPaintEvent,
+)
 from PySide6.QtWidgets import (
     QAbstractButton,
     QCheckBox,
@@ -117,6 +125,23 @@ class _SwitchRow(QWidget):
         super().mousePressEvent(event)
 
 
+class _MessageIcon(QWidget):
+    """Paint a theme icon at the widget's current device pixel ratio."""
+
+    def __init__(self, size: int) -> None:
+        super().__init__()
+        self.setFixedSize(size, size)
+        self._icon = QIcon()
+
+    def set_icon(self, icon: QIcon) -> None:
+        self._icon = icon
+        self.update()
+
+    def paintEvent(self, _event: QPaintEvent) -> None:
+        with QPainter(self) as painter:
+            self._icon.paint(painter, self.rect())
+
+
 class _Message(QFrame):
     """Warning or success strip with an icon and wrapped text."""
 
@@ -124,8 +149,7 @@ class _Message(QFrame):
         super().__init__()
         _with_role(self, role)
         self.icon_name = icon_name
-        self.icon = QLabel()
-        self.icon.setFixedSize(16, 16)
+        self.icon = _MessageIcon(16)
         self.text = _label(text)
         self.text.setWordWrap(True)
         self.setAccessibleName(text)
@@ -137,7 +161,7 @@ class _Message(QFrame):
         row.addWidget(self.text, 1)
 
     def set_theme(self, theme: str) -> None:
-        self.icon.setPixmap(load_icon(self.icon_name, theme).pixmap(16, 16))
+        self.icon.set_icon(load_icon(self.icon_name, theme))
 
 
 class MainWindow(QWidget):
@@ -169,6 +193,7 @@ class MainWindow(QWidget):
         self._ready = False
         self._regenerate_timer = QTimer(self)
         self._regenerate_timer.setSingleShot(True)
+        self._regenerate_timer.setTimerType(Qt.TimerType.PreciseTimer)
         self._regenerate_timer.setInterval(REGENERATE_DELAY_MS)
         self._regenerate_timer.timeout.connect(self._regenerate)
 
@@ -245,11 +270,9 @@ class MainWindow(QWidget):
         block.addLayout(field)
 
         self.strength_label = _label("", "muted")
-        self.count_label = _label("", "muted")
         meta = QHBoxLayout()
         meta.addWidget(self.strength_label)
         meta.addStretch(1)
-        meta.addWidget(self.count_label)
         block.addLayout(meta)
 
         self.warning = _Message("warning", "alert", WARNING_TEXT)
@@ -362,8 +385,7 @@ class MainWindow(QWidget):
 
         note = QHBoxLayout()
         note.setSpacing(8)
-        self.recent_note_icon = QLabel()
-        self.recent_note_icon.setFixedSize(14, 14)
+        self.recent_note_icon = _MessageIcon(14)
         note_text = _label(RECENT_NOTE_TEXT, "hint")
         note_text.setWordWrap(True)
         note.addWidget(self.recent_note_icon, 0, Qt.AlignmentFlag.AlignTop)
@@ -495,8 +517,7 @@ class MainWindow(QWidget):
         options = self.options()
         bits = strength_bits(length, **options)
         self.strength_label.setText(f"Strength estimate ≈ {round(bits)} bits")
-        self.count_label.setText(f"{length} characters")
-        self.length_value.setText(str(length))
+        self.length_value.setText(f"{length} characters")
         self.length_slider.setAccessibleDescription(f"{length} characters")
         self.warning.setVisible(length < WARN_BELOW_LENGTH)
 
@@ -552,7 +573,7 @@ class MainWindow(QWidget):
         self.show_button.setIcon(load_icon("eye-off" if shown else "eye", theme))
         self.refresh_button.setIcon(load_icon("refresh", theme))
         self.copy_button.setIcon(load_icon("copy", theme))
-        self.recent_note_icon.setPixmap(load_icon("clock", theme).pixmap(14, 14))
+        self.recent_note_icon.set_icon(load_icon("clock", theme))
         self.warning.set_theme(theme)
         self.copy_notice.set_theme(theme)
         self.copy_failure.set_theme(theme)

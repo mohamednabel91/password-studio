@@ -32,7 +32,10 @@ def load_stylesheet(theme: str) -> str:
 
 def load_icon(name: str, theme: str) -> QIcon:
     """Load a named SVG for the selected theme."""
-    return QIcon(str(_ASSETS / "icons" / theme / f"{name}.svg"))
+    path = _ASSETS / "icons" / theme / f"{name}.svg"
+    if not path.is_file():
+        raise FileNotFoundError(f"Unknown Indigo icon {name!r} for theme {theme!r}")
+    return QIcon(str(path))
 
 
 def apply_theme(app: QApplication, theme: str) -> None:
