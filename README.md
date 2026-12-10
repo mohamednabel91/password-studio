@@ -259,10 +259,16 @@ The script copies all top-level `.txt` files into `PasswordStudio.dist/licenses`
 | `PySide6-shiboken6-notices.txt` | Copyright and third-party notices from the corresponding binding and Shiboken sources. |
 | `CPython.txt` | The complete `LICENSE.txt` from the selected Windows CPython distribution, including the Microsoft, bzip2, Zstandard and libffi sections. |
 | `CPython-incorporated-software.txt` | Copy this [checked-in file](CPython-incorporated-software.txt) into `-LicenseDir`. It contains the complete libmpdec, mimalloc and Mersenne Twister notices. |
+| `CPython-3.15.2-license-and-acknowledgements.txt` | The full Python 3.15.2 license and acknowledgements text published on python.org (History and License), including the sections on incorporated software. |
+| `CPython-HACL.txt` | The HACL* copyright and license notice from the same Windows CPython distribution. |
+| `CPython-XZ-Utils.txt` | The XZ Utils liblzma notice from the same Windows CPython distribution. |
 | `zlib-ng.txt` | zlib-ng license and copyright text from the source matching the Windows CPython runtime. |
 | `OpenSSL-LICENSE.txt` and `OpenSSL-NOTICE.txt` | The full [OpenSSL license](https://www.openssl-library.org/source/license/) and applicable copyright and attribution notices from the version bundled with CPython. |
 | `Microsoft-VC-Redist.txt` | Applicable Microsoft terms for the actual [Visual C++ redistributable files](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files). |
 | `Nuitka-LICENSE.txt` and `Nuitka-LICENSE-RUNTIME.txt` | The license and runtime exception from the installed Nuitka distribution. |
+| `Nuitka-NOTICE.txt` | The notice published with the installed Nuitka distribution. |
+| `Nuitka-python_hacl.txt` | The HACL* notice shipped with Nuitka. |
+| `Nuitka-zstd.txt` | The Zstandard notice shipped with Nuitka. |
 
 When distributing a build, match the license texts and corresponding source
 to the actual artifact. Include any additional required notices and preserve

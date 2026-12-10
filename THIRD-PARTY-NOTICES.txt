@@ -20,11 +20,20 @@ third-party code in the other Qt libraries and plugins in this ZIP.
   https://doc.qt.io/qt-6.12/licensing.html
   https://doc.qt.io/qt-6/licenses-used-in-qt.html
 
+The bundled Qt 6.12.1 libraries come from the official PySide6 6.12.1 wheel
+that The Qt Company publishes on PyPI. They are The Qt Company's own Windows
+x64 MSVC release build, not a local rebuild, and this project applied no
+source patches and no custom Qt configure options. The wheel and its
+published build information:
+  https://pypi.org/project/PySide6-Essentials/6.12.1/#files
+  https://doc.qt.io/qtforpython-6/building_from_source/windows.html
+  https://doc.qt.io/qt-6.12/windows-building.html
+
 Corresponding source
 
-The exact corresponding source for Qt 6.12.1, PySide6 6.12.1 and shiboken6
-6.12.1 is provided at no extra charge as downloadable assets on the same
-GitHub Release page as PasswordStudio-windows-x64.zip:
+The corresponding source for Qt 6.12.1, PySide6 6.12.1 and shiboken6 6.12.1 is
+provided at no extra charge as downloadable assets on the same GitHub Release
+page as PasswordStudio-windows-x64.zip:
 
   qt-everywhere-src-6.12.1.tar.xz
   pyside6-6.12.1-source.tar.xz
@@ -32,7 +41,9 @@ GitHub Release page as PasswordStudio-windows-x64.zip:
 
 Qt for Python publishes one complete pyside-setup source archive for the
 bindings and Shiboken, including their shared build files. The PySide6 and
-shiboken6 assets are two names for that same complete archive.
+shiboken6 assets are two names for that same complete archive. The
+qt-everywhere-src-6.12.1.tar.xz asset is the separate official Qt 6.12.1
+release source, for the same version as the Qt libraries in the wheel above.
 Upstream source locations:
   https://download.qt.io/official_releases/qt/6.12/6.12.1/single/
   https://download.qt.io/official_releases/QtForPython/pyside6/PySide6-6.12.1-src/
@@ -71,6 +82,11 @@ and extensions include zlib-ng (zlib license, licenses/zlib-ng.txt), bzip2
 (libffi-8.dll, permissive libffi license). The libffi, bzip2 and Zstandard texts
 are in the Windows CPython notice. The complete libmpdec, mimalloc and
 Mersenne Twister notices are in licenses/CPython-incorporated-software.txt.
+The CPython build also includes the HACL* verified cryptography library, see
+licenses/CPython-HACL.txt, and the XZ Utils liblzma notice for _lzma, see
+licenses/CPython-XZ-Utils.txt. The full license, acknowledgements and
+third-party notices of the 3.15.2 Windows build are in
+licenses/CPython-3.15.2-license-and-acknowledgements.txt.
   https://www.python.org/downloads/release/python-3152/
   https://docs.python.org/3.15/license.html
   https://sourceware.org/libffi/
@@ -80,6 +96,16 @@ License 2.0. See licenses/OpenSSL-LICENSE.txt and licenses/OpenSSL-NOTICE.txt.
   https://www.openssl-library.org/source/license/
 
 Microsoft Visual C++ v14 runtime for Windows x64
+
+All Microsoft VC++ runtime DLLs in this ZIP, both next to PasswordStudio.exe
+(msvcp140.dll, msvcp140_1.dll, msvcp140_2.dll, vcruntime140.dll and
+vcruntime140_1.dll) and in the shiboken6 folder, are unmodified copies
+taken from the official Microsoft Visual Studio 2026 REDIST directory,
+VC\Redist\MSVC\14.52.37025\x64\Microsoft.VC145.CRT (file version
+14.52.37029.0). Password Studio is a free open-source project built by an
+individual developer using Visual Studio Community 2026, and those files are
+redistributed under the Visual Studio Community license terms.
+  https://visualstudio.microsoft.com/license-terms/vs2026-ga-community/
 
 The bundled Microsoft Distributable Code remains the property of Microsoft
 Corporation and is outside the Password Studio MIT license. It is supplied
@@ -101,4 +127,7 @@ Nuitka 4.4.2
 Password Studio was compiled with Nuitka. The applicable runtime files are
 covered by AGPLv3 with the Nuitka Runtime Library Exception. See
 licenses/Nuitka-LICENSE.txt and licenses/Nuitka-LICENSE-RUNTIME.txt.
+Nuitka's own notices for the code it bundles are indexed as
+licenses/Nuitka-NOTICE.txt, licenses/Nuitka-python_hacl.txt (the HACL*
+notice shipped by Nuitka) and licenses/Nuitka-zstd.txt (Zstandard).
   https://pypi.org/project/Nuitka/4.4.2/

@@ -9,7 +9,9 @@ param(
     [string]$OutputDir,
 
     [Parameter(Mandatory)]
-    [string]$LicenseDir
+    [string]$LicenseDir,
+
+    [string]$VcRedistDir
 )
 
 $ErrorActionPreference = 'Stop'
@@ -28,16 +30,65 @@ $licensePath = (Get-Item -LiteralPath $LicenseDir).FullName
 $requiredLicenses = @(
     'LGPL-3.0.txt', 'GPL-3.0.txt', 'Qt-third-party.txt', 'PySide6-shiboken6-notices.txt',
     'CPython.txt', 'CPython-incorporated-software.txt', 'zlib-ng.txt',
+    'CPython-3.15.2-license-and-acknowledgements.txt', 'CPython-HACL.txt',
+    'CPython-XZ-Utils.txt',
     'OpenSSL-LICENSE.txt', 'OpenSSL-NOTICE.txt',
-    'Microsoft-VC-Redist.txt', 'Nuitka-LICENSE.txt', 'Nuitka-LICENSE-RUNTIME.txt'
+    'Microsoft-VC-Redist.txt', 'Nuitka-LICENSE.txt', 'Nuitka-LICENSE-RUNTIME.txt',
+    'Nuitka-NOTICE.txt', 'Nuitka-python_hacl.txt', 'Nuitka-zstd.txt'
 )
 foreach ($name in $requiredLicenses) {
-    $file = Get-Item -LiteralPath (Join-Path $licensePath $name)
-    if ($file.PSIsContainer -or $file.Length -eq 0) {
+    $path = Join-Path $licensePath $name
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf) -or (Get-Item -LiteralPath $path).Length -eq 0) {
         throw "Expected a nonempty license text: $name"
     }
 }
 $licenseFiles = Get-ChildItem -LiteralPath $licensePath -File -Filter '*.txt'
+
+# Nuitka copies the VC++ runtimes from CPython and shiboken6. Replace every
+# bundled copy with the unmodified Microsoft REDIST file so the package ships
+# a single, redistributable source for all of them.
+$vcRuntimeDlls = @(
+    'msvcp140.dll', 'msvcp140_1.dll', 'msvcp140_2.dll', 'msvcp140_atomic_wait.dll',
+    'msvcp140_codecvt_ids.dll', 'vcruntime140.dll', 'vcruntime140_1.dll',
+    'vcruntime140_threads.dll', 'concrt140.dll', 'vccorlib140.dll'
+)
+$requiredVcRuntimeDlls = @(
+    'msvcp140.dll', 'msvcp140_1.dll', 'msvcp140_2.dll', 'msvcp140_codecvt_ids.dll',
+    'vcruntime140.dll', 'vcruntime140_1.dll'
+)
+$vcRedistFileVersion = '14.52.37029.0'
+if (-not $VcRedistDir) {
+    $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+    if (-not (Test-Path -LiteralPath $vswhere -PathType Leaf)) {
+        throw 'vswhere.exe was not found. Pass -VcRedistDir with the x64 Microsoft.VC145.CRT folder.'
+    }
+    $install = & $vswhere -latest -products * -property installationPath
+    $install = ($install | Select-Object -First 1)
+    if ($LASTEXITCODE -ne 0 -or -not $install) {
+        throw 'No Visual Studio installation was found. Install the MSVC x64 toolset or pass -VcRedistDir.'
+    }
+    $VcRedistDir = Join-Path $install 'VC/Redist/MSVC/14.52.37025/x64/Microsoft.VC145.CRT'
+}
+if (-not (Test-Path -LiteralPath $VcRedistDir -PathType Container)) {
+    throw "Microsoft Visual C++ REDIST folder was not found: $VcRedistDir"
+}
+$vcRedistPath = (Get-Item -LiteralPath $VcRedistDir).FullName
+$vcRedistHashes = @{}
+foreach ($name in $vcRuntimeDlls) {
+    $source = Join-Path $vcRedistPath $name
+    if (Test-Path -LiteralPath $source -PathType Leaf) {
+        $fileVersion = "$((Get-Item -LiteralPath $source).VersionInfo.FileVersion)".Trim()
+        if ($fileVersion -ne $vcRedistFileVersion) {
+            throw "Microsoft Visual C++ REDIST file $name has file version '$fileVersion' instead of $vcRedistFileVersion."
+        }
+        $vcRedistHashes[$name] = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash
+    }
+}
+foreach ($name in $requiredVcRuntimeDlls) {
+    if (-not $vcRedistHashes.ContainsKey($name)) {
+        throw "Microsoft Visual C++ REDIST file is missing: $(Join-Path $vcRedistPath $name)"
+    }
+}
 
 $output = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDir)
 if (Test-Path -LiteralPath $output) {
@@ -139,6 +190,28 @@ foreach ($dll in $requiredDlls) {
         throw "Missing runtime file: $dll"
     }
 }
+$bundledVcRuntimes = @(Get-ChildItem -LiteralPath $dist -Recurse -File | Where-Object {
+    $vcRuntimeDlls -contains $_.Name.ToLowerInvariant()
+})
+if (-not $bundledVcRuntimes) {
+    throw 'Nuitka bundled no Microsoft VC++ runtime DLLs to replace from REDIST.'
+}
+foreach ($file in $bundledVcRuntimes) {
+    $name = $file.Name.ToLowerInvariant()
+    if (-not $vcRedistHashes.ContainsKey($name)) {
+        throw "Unexpected Microsoft VC++ runtime DLL in the distribution: $($file.FullName)"
+    }
+    Copy-Item -LiteralPath (Join-Path $vcRedistPath $name) -Destination $file.FullName -Force
+}
+foreach ($file in Get-ChildItem -LiteralPath $dist -Recurse -File | Where-Object {
+    $vcRuntimeDlls -contains $_.Name.ToLowerInvariant()
+}) {
+    $name = $file.Name.ToLowerInvariant()
+    $relative = [IO.Path]::GetRelativePath($dist, $file.FullName)
+    if ($vcRedistHashes[$name] -ne (Get-FileHash -LiteralPath $file.FullName).Hash) {
+        throw "Microsoft VC++ runtime DLL does not match REDIST: $relative"
+    }
+}
 foreach ($directory in 'assets', 'app_icon') {
     foreach ($file in Get-ChildItem -LiteralPath (Join-Path $package $directory) -Recurse -File) {
         $relative = [IO.Path]::GetRelativePath($package, $file.FullName)
@@ -153,5 +226,14 @@ $bundledLicenses = Join-Path $dist 'licenses'
 New-Item -ItemType Directory -Path $bundledLicenses | Out-Null
 Copy-Item -LiteralPath $projectNotices.FullName -Destination $dist
 Copy-Item -LiteralPath $licenseFiles.FullName -Destination $bundledLicenses
+foreach ($name in $requiredLicenses) {
+    $bundled = Join-Path $bundledLicenses $name
+    if (-not (Test-Path -LiteralPath $bundled -PathType Leaf)) {
+        throw "Bundled license text is missing: licenses/$name"
+    }
+    if ((Get-Item -LiteralPath $bundled).Length -eq 0) {
+        throw "Bundled license text is empty: licenses/$name"
+    }
+}
 [IO.Compression.ZipFile]::CreateFromDirectory($dist, $zip, 'Optimal', $true)
 Write-Output $zip
