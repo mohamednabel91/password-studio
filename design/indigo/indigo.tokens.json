@@ -1,0 +1,126 @@
+{
+  "name": "Password Generator - Indigo",
+  "project": "DEV-008",
+  "based-on": "DEV-006 design package v1.1.0-draft",
+  "version": "1.2.0-draft",
+  "stack": "PySide6 desktop",
+  "notes": "Single source of truth for the Indigo palette. Every UI color must come from color.light / color.dark; both themes share the same token names. build_theme.py turns this file into light.qss, dark.qss and indigo.tokens.css.",
+
+  "content": {
+    "shell-safe-symbols": "-_.+:=",
+    "shell-safe-label": "Shell-safe symbols",
+    "shell-safe-hint": "safe to paste in terminals",
+    "strength-note": "Worst-case (min-entropy) estimate from the alphabet in use at runtime. Never hardcode it. Reference values for the default options (letters + digits + shell-safe = 68 characters): 8 = 46.37, 10 = 58.96, 12 = 71.20, 16 = 95.77, 20 = 120.25 bits. The UI rounds to whole bits.",
+    "short-length-warning-below": 12
+  },
+
+  "color": {
+    "light": {
+      "bg":              "#ECEEF6",
+      "surface":         "#FFFFFF",
+      "surface-2":       "#F4F5FB",
+      "surface-hover":   "#ECEDF7",
+      "text":            "#1B1D2E",
+      "text-muted":      "#585C72",
+      "text-disabled":   "#9A9DB0",
+      "border":          "#D7D9E6",
+      "border-strong":   "#7A7F97",
+      "primary":         "#4F46E5",
+      "primary-hover":   "#4338CA",
+      "primary-active":  "#3730A3",
+      "primary-text":    "#FFFFFF",
+      "primary-soft":    "#ECEBFD",
+      "focus-ring":      "#4F46E5",
+      "disabled-bg":     "#EEF0F5",
+      "disabled-border": "#D7D9E6",
+      "success":         "#17734A",
+      "success-soft":    "#E2F3EA",
+      "warning":         "#8A5300",
+      "warning-soft":    "#FFF2DA",
+      "error":           "#B42318",
+      "error-hover":     "#912018",
+      "error-soft":      "#FDECEA"
+    },
+    "dark": {
+      "bg":              "#0F1020",
+      "surface":         "#181A2E",
+      "surface-2":       "#202340",
+      "surface-hover":   "#272B4C",
+      "text":            "#E8E9F5",
+      "text-muted":      "#A2A5C0",
+      "text-disabled":   "#5D6083",
+      "border":          "#30345A",
+      "border-strong":   "#6F74A0",
+      "primary":         "#8B85FF",
+      "primary-hover":   "#A5A0FF",
+      "primary-active":  "#C2BFFF",
+      "primary-text":    "#0F1020",
+      "primary-soft":    "#22244F",
+      "focus-ring":      "#A5A0FF",
+      "disabled-bg":     "#1E2036",
+      "disabled-border": "#30345A",
+      "success":         "#5CCF94",
+      "success-soft":    "#15302A",
+      "warning":         "#F5B84A",
+      "warning-soft":    "#3A2C12",
+      "error":           "#FF8A80",
+      "error-hover":     "#FFB0A8",
+      "error-soft":      "#3A1A1A"
+    }
+  },
+
+  "font": {
+    "family-ui":   "Segoe UI, system-ui, sans-serif",
+    "family-mono": "Cascadia Mono, Consolas, monospace",
+    "size": {
+      "title":    18,
+      "body":     14,
+      "small":    13,
+      "caption":  12,
+      "micro":    11,
+      "password": 17,
+      "password-list": 13
+    },
+    "weight": { "regular": 400, "semibold": 600 },
+    "letter-spacing": { "label": 0.6, "password": 2, "password-list": 1.5 }
+  },
+
+  "space":  { "1": 4, "2": 8, "3": 12, "4": 16, "5": 20, "6": 24 },
+  "radius": { "sm": 6, "md": 10, "lg": 14, "pill": 10 },
+
+  "size": {
+    "window-width-min": 380,
+    "window-width-default": 400,
+    "button-height": 40,
+    "icon-button": 34,
+    "icon-button-sm": 28,
+    "slider-thumb": 18,
+    "slider-track": 4,
+    "switch-width": 34,
+    "switch-height": 20,
+    "focus-ring-width": 2,
+    "focus-offset": 2,
+    "scrollbar-width": 10,
+    "scrollbar-margin": 2,
+    "scrollbar-handle-min": 32
+  },
+
+  "usage": {
+    "primary":          "Copy button, slider fill and thumb, switches when on, active eye button",
+    "primary-hover":    "Copy button on hover",
+    "primary-active":   "Copy button while pressed",
+    "primary-soft":     "Count badge, active eye button background",
+    "surface-hover":    "Icon buttons, Clear button and section headers on hover",
+    "focus-ring":       "Keyboard focus outline, drawn focus-offset px outside the control so it always sits on surface, never touching primary",
+    "border":           "Decorative dividers only (section lines, window edge). Never the only edge of an interactive control",
+    "border-strong":    "Edges of interactive controls: password field, slider track, icon buttons, Clear button, switches when off; scrollbar handle at rest",
+    "disabled-bg/-border": "Background and edge of disabled buttons and switches",
+    "text-disabled":    "Label of disabled controls only (e.g. Shell-safe when Symbols is off); exempt from text contrast rules",
+    "warning/-soft":    "Message for length under 12",
+    "success/-soft":    "'Copied · clears in 30s' message",
+    "error":            "Clear button text in Recent",
+    "error-hover/-soft": "Clear button text and background on hover"
+  },
+
+  "unit": "px for sizes; PySide6 QSS uses px as-is"
+}
