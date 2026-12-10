@@ -1,0 +1,104 @@
+Password Studio 1.0.0
+Third-Party Notices for the Windows x64 Standalone ZIP
+
+Password Studio is available under the MIT License in LICENSE. The third-party
+components retain their own terms. Full license texts and copyright notices
+are in the licenses folder alongside PasswordStudio.exe.
+
+Qt 6.12.1, PySide6 6.12.1 and Shiboken 6.12.1
+
+Copyright The Qt Company and other contributors. The bundled LGPL components
+of Qt, PySide6 Essentials and shiboken6 are used under the GNU Lesser General
+Public License, version 3. See licenses/LGPL-3.0.txt, licenses/GPL-3.0.txt,
+licenses/Qt-third-party.txt and licenses/PySide6-shiboken6-notices.txt.
+Code incorporated from other projects retains its own license.
+
+Qt's JPEG, TIFF and WebP support includes libjpeg-turbo (Independent JPEG
+Group and BSD notices, plus any applicable upstream zlib terms), libtiff
+(libtiff license) and libwebp (BSD 3-Clause). The Qt notices also cover the
+third-party code in the other Qt libraries and plugins in this ZIP.
+  https://doc.qt.io/qt-6.12/licensing.html
+  https://doc.qt.io/qt-6/licenses-used-in-qt.html
+
+Corresponding source
+
+The exact corresponding source for Qt 6.12.1, PySide6 6.12.1 and shiboken6
+6.12.1 is provided at no extra charge as downloadable assets on the same
+GitHub Release page as PasswordStudio-windows-x64.zip:
+
+  qt-everywhere-src-6.12.1.tar.xz
+  pyside6-6.12.1-source.tar.xz
+  shiboken6-6.12.1-source.tar.xz
+
+Qt for Python publishes one complete pyside-setup source archive for the
+bindings and Shiboken, including their shared build files. The PySide6 and
+shiboken6 assets are two names for that same complete archive.
+Upstream source locations:
+  https://download.qt.io/official_releases/qt/6.12/6.12.1/single/
+  https://download.qt.io/official_releases/QtForPython/pyside6/PySide6-6.12.1-src/
+
+The matching Password Studio source is on the same release page. See
+scripts/build_windows.ps1, requirements-build.txt and "Building from source"
+in README.md to rebuild the application with modified PySide6 or shiboken6.
+Nuitka compiles Python code from the bindings into the EXE, so changing that
+code requires rebuilding the EXE. Replacing pyside6.abi3.dll,
+shiboken6.abi3.dll or their .pyd modules alone cannot replace compiled code.
+
+Replacing Qt DLLs on Windows
+
+Close Password Studio and keep an untouched copy of the extracted folder.
+In a second copy, replace the applicable Qt DLLs next to PasswordStudio.exe
+(e.g. qt6core.dll, qt6gui.dll, qt6network.dll, qt6widgets.dll or qt6svg.dll).
+Use the same filenames and compatible Windows x64 release builds. Start with
+Qt 6.12.1 and a compatible MSVC/Qt ABI and build configuration. Keep matching
+plugins in their original subfolders under PySide6/qt-plugins. If the changed
+Qt libraries require updated bindings, rebuild against a compatible pair of
+PySide6 and shiboken6 as described above. Launch the EXE from the modified
+folder. Restore the untouched copy if the replacement fails to load.
+  https://doc.qt.io/qt-6.12/windows-building.html
+  https://doc.qt.io/qtforpython-6/building_from_source/windows.html
+
+The application license allows modification of the LGPL libraries and reverse
+engineering to debug those modifications.
+
+CPython 3.15.2 and its dependencies
+
+Copyright Python Software Foundation and other contributors. See the complete
+Windows CPython license and bundled dependency notices in licenses/CPython.txt,
+including the Python Software Foundation License Version 2. The Windows runtime
+and extensions include zlib-ng (zlib license, licenses/zlib-ng.txt), bzip2
+(_bz2.pyd, bzip2 license), Zstandard (_zstd.pyd, BSD 3-Clause), and libffi
+(libffi-8.dll, permissive libffi license). The libffi, bzip2 and Zstandard texts
+are in the Windows CPython notice. The complete libmpdec, mimalloc and
+Mersenne Twister notices are in licenses/CPython-incorporated-software.txt.
+  https://www.python.org/downloads/release/python-3152/
+  https://docs.python.org/3.15/license.html
+  https://sourceware.org/libffi/
+
+OpenSSL 3.5.9 (libcrypto-3.dll and libssl-3.dll) is licensed under Apache
+License 2.0. See licenses/OpenSSL-LICENSE.txt and licenses/OpenSSL-NOTICE.txt.
+  https://www.openssl-library.org/source/license/
+
+Microsoft Visual C++ v14 runtime for Windows x64
+
+The bundled Microsoft Distributable Code remains the property of Microsoft
+Corporation and is outside the Password Studio MIT license. It is supplied
+only with this application. You may not modify or reverse engineer those
+files except as permitted by the applicable Microsoft license terms or law.
+By using or redistributing this application, you accept those terms for the
+Microsoft files. These terms apply only to the Microsoft Distributable Code.
+The application and the LGPL libraries retain their separate license rights.
+
+See licenses/Microsoft-VC-Redist.txt and the Microsoft Distributable Code
+section in licenses/CPython.txt. If you redistribute these files, require
+distributors and external end users to agree to terms at least as protective
+of the Microsoft Distributable Code as Microsoft's own requirements.
+  https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files
+  https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution
+
+Nuitka 4.4.2
+
+Password Studio was compiled with Nuitka. The applicable runtime files are
+covered by AGPLv3 with the Nuitka Runtime Library Exception. See
+licenses/Nuitka-LICENSE.txt and licenses/Nuitka-LICENSE-RUNTIME.txt.
+  https://pypi.org/project/Nuitka/4.4.2/

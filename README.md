@@ -1,16 +1,85 @@
 # Password Studio
 
-A desktop password generator with configurable character sets and a strength estimate.
+## Desktop Password Generator | v1.0.0
+
+I built Password Studio to generate passwords locally and control which
+characters they contain. It shows a strength estimate as I change the options.
+
+![Password Studio in Light mode](docs/screenshots/password-studio-light.png)
+
+![Password Studio in Dark mode](docs/screenshots/password-studio-dark.png)
 
 ## Features
 
-- Isolated virtual environment
-- VS Code configuration
-- Ruff linting and formatting
-- Pytest unit testing
-- Code coverage reporting
-- Debugging configurations
-- Git and environment variable management
+- Generate passwords from 8 to 64 characters with configurable character sets.
+- Hide or reveal the current password and see an estimated strength in bits.
+- Copy on demand and keep up to five distinct copied values in session memory.
+- Follow the system's Light or Dark theme.
+
+## Password Studio (v1.0.0)
+
+Choose a length and character options, then use **Generate** to get a fresh
+password. **Copy** puts the current value on the clipboard and starts a
+30-second cleanup timer. Recent values stay in memory during the session.
+See [Clipboard and Recent](#clipboard-and-recent) for cleanup limits.
+
+## Version History
+
+### v1.0.0 (release preparation)
+
+- Prepared Windows x64 standalone release instructions for the desktop
+  generator with Light and Dark themes, clipboard cleanup, and session-only Recent.
+- Added the MIT license and separate third-party notices for the release.
+
+### v0.1.0 (local validation)
+
+- Validated the Windows x64 standalone build and its bundled runtime, Qt
+  resources, and Keyhole Shield icon.
+
+## Download and Run on Windows
+
+The v1.0.0 standalone ZIP is pending publication. The steps below apply
+once the release download is available.
+
+1. Download `PasswordStudio-windows-x64.zip` for Windows x64 from the project's
+   release page once it is published.
+2. Extract the complete ZIP. Keep the EXE alongside the bundled DLLs and
+   resource folders.
+3. Open `PasswordStudio.dist\PasswordStudio.exe`. The standalone build
+   includes the Python runtime.
+
+From the folder containing the downloaded ZIP, you can also use PowerShell.
+
+```powershell
+Expand-Archive -LiteralPath .\PasswordStudio-windows-x64.zip -DestinationPath .\PasswordStudio
+& .\PasswordStudio\PasswordStudio.dist\PasswordStudio.exe
+```
+
+The planned Windows EXE is unsigned. Microsoft Defender SmartScreen may warn
+about an unrecognized download. Verify the source and respect any warning or
+organization policy. [How SmartScreen evaluates downloads](https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation)
+
+### Microsoft Visual C++ runtime terms
+
+The bundled Microsoft Distributable Code remains the property of Microsoft
+Corporation and is outside the Password Studio MIT license. It is supplied
+only with this application. You may not modify or reverse engineer those
+files except as permitted by the applicable Microsoft license terms or law.
+By using or redistributing this application, you accept those terms for the
+Microsoft files. These terms apply only to the Microsoft Distributable Code.
+The application and the LGPL libraries retain their separate license rights.
+
+See the Microsoft terms and the Windows CPython notice in the ZIP's
+`licenses` folder. [Microsoft Visual C++ redistribution](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files)
+
+## Tech Stack
+
+| Technology | Purpose |
+| --- | --- |
+| Python 3.12+ | Password generation and application logic |
+| PySide6 and Qt 6 | Desktop interface, themes, and clipboard integration |
+| Nuitka and MSVC | Standalone Windows x64 packaging |
+| pytest and Ruff | Tests, linting, and formatting |
 
 ## Project Structure
 
@@ -28,6 +97,9 @@ password-studio/
 │       ├── check_tokens.py
 │       ├── indigo.tokens.json
 │       └── theme_template.qss
+├── docs/screenshots/  (Light and Dark)
+├── scripts/
+│   └── build_windows.ps1
 ├── scratch/
 │   └── README.md
 ├── src/
@@ -55,14 +127,17 @@ password-studio/
 │   └── test_theme.py
 ├── .env.example
 ├── .gitignore
+├── LICENSE
+├── THIRD-PARTY-NOTICES.txt
 ├── pyproject.toml
 ├── setup_env.ps1
 ├── requirements.txt
+├── requirements-build.txt
 ├── requirements-dev.txt
 └── README.md
 ```
 
-## Getting Started
+## Getting Started from Source
 
 Create a virtual environment:
 
@@ -90,7 +165,7 @@ python -m pip install -r requirements-dev.txt
 python -m pip install -e .
 ```
 
-## Run Password Studio
+## Run from Source
 
 After the editable install, run either command:
 
@@ -103,6 +178,95 @@ Both launch the PySide6 window, which follows the system theme. It starts with
 a hidden 16-character password and the Options and Recent sections closed.
 You can change the length and character options, reveal the current password,
 or use Copy to put it on the clipboard.
+
+## Building from source
+
+The Windows x64 release build uses PowerShell 7.2 or newer, CPython 3.15.2
+x64, Visual Studio 2026 Build Tools with the Desktop development with C++
+workload, and the Windows SDK. Use the application source from the same
+release as the binary ZIP. [Nuitka's build requirements](https://nuitka.net/user-documentation/user-manual.html#requirements)
+
+From the repository root, with the matching CPython on your PATH:
+
+```powershell
+$work = Join-Path $env:TEMP 'password-studio-1.0.0'
+python -m venv (Join-Path $work 'venv')
+$python = Join-Path $work 'venv\Scripts\python.exe'
+& $python -m pip install -r .\requirements-build.txt
+& $python -m pip install --no-deps .
+& $python -m pip check
+```
+
+Prepare a folder of license texts (see below), then pass its path to
+[the Windows build script](scripts/build_windows.ps1). Use a new output
+directory for each run.
+
+```powershell
+Copy-Item -LiteralPath .\CPython-incorporated-software.txt -Destination (Join-Path $work 'license-inputs\CPython-incorporated-software.txt')
+.\scripts\build_windows.ps1 -Python $python -OutputDir (Join-Path $work 'output') -LicenseDir (Join-Path $work 'license-inputs')
+```
+
+The script uses the supplied environment as-is. It produces
+`PasswordStudio.dist`, `PasswordStudio-windows-x64.zip` and
+`compilation-report.xml`. The ZIP contains the entire standalone folder
+with the project license, notices and supplied texts.
+
+### Rebuild with modified PySide6 or shiboken6
+
+1. Use the matching Qt and Qt for Python source assets named in
+   [Third-Party Notices](THIRD-PARTY-NOTICES.txt). The Qt for Python archive
+   contains the binding and Shiboken sources. Apply your changes and use the
+   [Qt for Python Windows build guide](https://doc.qt.io/qtforpython-6/building_from_source/windows.html)
+   to build against matching Qt 6.12.1 x64 MSVC release libraries. Add the
+   [`--standalone` build option](https://doc.qt.io/qtforpython-6/building_from_source/index.html#building-from-source)
+   to the upstream `python setup.py build` command so it copies the Qt
+   libraries into the package. Then use the guide's `create_wheels.py` step
+   to produce the local PySide6 Essentials and shiboken6 wheels. Keep the
+   6.12.1 runtime version for both, use an ABI compatible with CPython
+   3.15.2 x64, and keep the required Qt libraries
+   and plugins in the wheel layout expected by PySide6.
+2. In a **fresh** build environment, install Nuitka and those two exact
+   local wheels. Use their full paths when prompted. The wheel install
+   uses no index and leaves dependencies alone.
+
+```powershell
+$work = Join-Path $env:TEMP 'password-studio-1.0.0-modified'
+python -m venv (Join-Path $work 'venv')
+$python = Join-Path $work 'venv\Scripts\python.exe'
+$essentialsWheel = Read-Host 'Path to the modified PySide6 Essentials wheel'
+$shibokenWheel = Read-Host 'Path to the matching local shiboken6 wheel'
+& $python -m pip install Nuitka==4.4.2
+& $python -m pip install --no-index --no-deps $essentialsWheel $shibokenWheel
+& $python -m pip install --no-deps .
+& $python -m pip check
+& $python -c "import PySide6, shiboken6; print(PySide6.__file__, shiboken6.__file__)"
+```
+
+3. Run the same build command with this environment and its own output
+   directory and license inputs. The script uses your local bindings.
+   Skip the stock `requirements-build.txt` install in this environment.
+
+### License texts for the standalone ZIP
+
+Put these plain-text files in `license-inputs` (the directory passed to
+`-LicenseDir`). Keep each upstream notice and copyright statement intact.
+The script copies all top-level `.txt` files into `PasswordStudio.dist/licenses`.
+
+| Input file | Contents |
+| --- | --- |
+| `LGPL-3.0.txt` and `GPL-3.0.txt` | Complete GNU license texts from the corresponding Qt or Qt for Python source. |
+| `Qt-third-party.txt` | Qt copyright notices and complete license and attribution texts for third-party code in the included Qt libraries and plugins. Use the [Qt notices](https://doc.qt.io/qt-6/licenses-used-in-qt.html) and the [Qt software bill of materials](https://doc.qt.io/qt-6.12/sbom.html) for the shipped configuration. |
+| `PySide6-shiboken6-notices.txt` | Copyright and third-party notices from the corresponding binding and Shiboken sources. |
+| `CPython.txt` | The complete `LICENSE.txt` from the selected Windows CPython distribution, including the Microsoft, bzip2, Zstandard and libffi sections. |
+| `CPython-incorporated-software.txt` | Copy this [checked-in file](CPython-incorporated-software.txt) into `-LicenseDir`. It contains the complete libmpdec, mimalloc and Mersenne Twister notices. |
+| `zlib-ng.txt` | zlib-ng license and copyright text from the source matching the Windows CPython runtime. |
+| `OpenSSL-LICENSE.txt` and `OpenSSL-NOTICE.txt` | The full [OpenSSL license](https://www.openssl-library.org/source/license/) and applicable copyright and attribution notices from the version bundled with CPython. |
+| `Microsoft-VC-Redist.txt` | Applicable Microsoft terms for the actual [Visual C++ redistributable files](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files). |
+| `Nuitka-LICENSE.txt` and `Nuitka-LICENSE-RUNTIME.txt` | The license and runtime exception from the installed Nuitka distribution. |
+
+When distributing a build, match the license texts and corresponding source
+to the actual artifact. Include any additional required notices and preserve
+the configuration, patches and scripts needed to rebuild the shipped libraries.
 
 ## Clipboard and Recent
 
@@ -214,6 +378,13 @@ Available VS Code debug configurations:
 
 - Python: Current File
 - Python: Debug Tests
+
+## License
+
+Password Studio is MIT-licensed. See [LICENSE](LICENSE). Qt, PySide6 and
+shiboken6 use the GNU LGPL v3 in the planned standalone distribution. See
+[Third-Party Notices](THIRD-PARTY-NOTICES.txt) for component terms,
+corresponding source information, and Qt DLL replacement instructions.
 
 ---
 
