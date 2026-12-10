@@ -22,7 +22,13 @@ package-dir = {"" = "src"}
 packages = ["password_studio"]
 
 [tool.setuptools.package-data]
-password_studio = ["assets/*.qss", "assets/icons/*/*.svg"]
+password_studio = [
+    "assets/*.qss",
+    "assets/icons/*/*.svg",
+    "app_icon/*.svg",
+    "app_icon/*.ico",
+    "app_icon/png/*.png",
+]
 
 # ==============================
 # Ruff

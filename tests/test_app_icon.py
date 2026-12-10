@@ -1,0 +1,138 @@
+# =============================================================================
+# Project     : Password Studio
+# File        : test_app_icon.py
+# Description : Verify that the packaged icon loads at application startup.
+# Author      : Mohamed Nabel
+# GitHub      : https://github.com/mohamednabel91
+# Copyright   : (c) 2026 Mohamed Nabel
+# =============================================================================
+
+"""Verify that the packaged icon loads at application startup."""
+
+import tomllib
+from importlib.resources import files
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, call
+
+import pytest
+from PySide6.QtGui import QImage, QImageReader
+from PySide6.QtWidgets import QApplication
+
+from password_studio import app as app_module
+
+NAME = "B-keyhole-shield"
+SIZES = (16, 24, 32, 48, 64, 128, 256)
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_icon_package_data_and_ico_frames():
+    config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    patterns = config["tool"]["setuptools"]["package-data"]["password_studio"]
+    package = Path(str(files("password_studio")))
+    declared = {
+        path.relative_to(package).as_posix()
+        for pattern in patterns
+        if pattern.startswith("app_icon/")
+        for path in package.glob(pattern)
+    }
+    assert declared == {
+        f"app_icon/{NAME}.svg",
+        f"app_icon/{NAME}-16.svg",
+        f"app_icon/{NAME}-24.svg",
+        f"app_icon/{NAME}.ico",
+        *(f"app_icon/png/{NAME}-{size}.png" for size in SIZES),
+    }
+
+    reader = QImageReader(str(package / f"app_icon/{NAME}.ico"))
+    assert reader.imageCount() == len(SIZES)
+    for index, size in enumerate(SIZES):
+        assert reader.jumpToImage(index)
+        frame = reader.read()
+        assert (frame.width(), frame.height()) == (size, size)
+        png = QImage(str(package / f"app_icon/png/{NAME}-{size}.png"))
+        assert frame.convertToFormat(
+            QImage.Format.Format_ARGB32
+        ) == png.convertToFormat(QImage.Format.Format_ARGB32)
+
+
+def test_main_sets_packaged_icon_on_application_and_window(monkeypatch):
+    qt_app = QApplication.instance() or QApplication(
+        ["password-studio", "-platform", "offscreen"]
+    )
+    window = app_module.MainWindow()
+    steps = Mock()
+    steps.create_app.return_value = qt_app
+    monkeypatch.setattr(app_module, "_set_windows_app_id", steps.set_app_id)
+    monkeypatch.setattr(app_module, "QApplication", steps.create_app)
+    monkeypatch.setattr(app_module, "MainWindow", lambda: window)
+    monkeypatch.setattr(app_module, "CopySession", Mock())
+    monkeypatch.setattr(app_module, "apply_theme", Mock())
+    monkeypatch.setattr(qt_app, "clipboard", Mock())
+    show = Mock()
+    monkeypatch.setattr(window, "show", show)
+
+    def check_icons():
+        show.assert_called_once()
+        application_icon = qt_app.windowIcon()
+        window_icon = window.windowIcon()
+        expected_sizes = [(size, size) for size in SIZES]
+        assert [
+            (size.width(), size.height()) for size in window_icon.availableSizes()
+        ] == expected_sizes
+        assert window_icon.cacheKey() == application_icon.cacheKey()
+        assert not window_icon.pixmap(16, 16).isNull()
+        return 0
+
+    monkeypatch.setattr(qt_app, "exec", check_icons)
+    previous_icon = qt_app.windowIcon()
+    previous_name = qt_app.applicationName()
+    previous_style = qt_app.style().objectName()
+    try:
+        assert app_module.main() == 0
+        assert [call[0] for call in steps.mock_calls] == ["set_app_id", "create_app"]
+    finally:
+        window.close()
+        window.deleteLater()
+        qt_app.setWindowIcon(previous_icon)
+        qt_app.setApplicationName(previous_name)
+        qt_app.setStyle(previous_style)
+
+
+@pytest.mark.parametrize("error", [OSError, AttributeError])
+def test_main_starts_when_windows_app_id_setup_fails(monkeypatch, error):
+    steps = Mock()
+    if error is OSError:
+        steps.set_app_id.side_effect = OSError("AppUserModelID call failed")
+        shell32 = SimpleNamespace(
+            SetCurrentProcessExplicitAppUserModelID=steps.set_app_id
+        )
+    else:
+        shell32 = SimpleNamespace()
+    steps.load_dll.return_value = shell32
+    monkeypatch.setattr(app_module, "sys", SimpleNamespace(platform="win32", argv=[]))
+    monkeypatch.setattr(
+        app_module,
+        "ctypes",
+        SimpleNamespace(OleDLL=steps.load_dll, c_wchar_p=app_module.ctypes.c_wchar_p),
+    )
+
+    qt_app = steps.create_app.return_value
+    qt_app.exec.return_value = 7
+    window = steps.create_window.return_value
+    monkeypatch.setattr(app_module, "QApplication", steps.create_app)
+    monkeypatch.setattr(app_module, "MainWindow", steps.create_window)
+    monkeypatch.setattr(app_module, "PasswordClipboard", Mock())
+    monkeypatch.setattr(app_module, "CopySession", Mock())
+    monkeypatch.setattr(app_module, "apply_theme", Mock())
+    monkeypatch.setattr(app_module, "QObject", Mock())
+    monkeypatch.setattr(app_module, "QIcon", Mock())
+
+    assert app_module.main() == 7
+    assert steps.mock_calls[0] == call.load_dll("shell32")
+    if error is OSError:
+        steps.set_app_id.assert_called_once_with("MohamedNabel.PasswordStudio")
+    steps.create_app.assert_called_once_with([])
+    steps.create_window.assert_called_once_with()
+    window.show.assert_called_once_with()
+    qt_app.exec.assert_called_once_with()
