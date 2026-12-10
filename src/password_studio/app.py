@@ -10,6 +10,7 @@
 """Start the Password Studio desktop application."""
 
 import ctypes
+import os
 import sys
 from pathlib import Path
 
@@ -27,16 +28,26 @@ _ICON_PATH = Path(__file__).resolve().with_name("app_icon") / "B-keyhole-shield.
 
 
 def _set_windows_app_id() -> None:
-    if sys.platform == "win32":
-        try:
-            set_app_id = ctypes.OleDLL(
-                "shell32"
-            ).SetCurrentProcessExplicitAppUserModelID
-            set_app_id.argtypes = (ctypes.c_wchar_p,)
-            set_app_id(_APP_USER_MODEL_ID)
-        except (OSError, AttributeError):
+    if sys.platform != "win32":
+        return
+    # Load the system copy by full path so the search cannot pick up a
+    # same-named DLL from the application or the current directory.
+    shell32_path = Path(
+        os.environ.get("SystemRoot", "C:\\Windows"), "System32", "shell32.dll"
+    )
+    try:
+        set_app_id = ctypes.OleDLL(
+            str(shell32_path)
+        ).SetCurrentProcessExplicitAppUserModelID
+        set_app_id.argtypes = (ctypes.c_wchar_p,)
+        set_app_id.restype = ctypes.c_long
+        hresult = set_app_id(_APP_USER_MODEL_ID)
+        if hresult != 0:
             # Taskbar grouping is optional for startup.
             return
+    except (OSError, AttributeError):
+        # Taskbar grouping is optional for startup.
+        return
 
 
 def main() -> int:

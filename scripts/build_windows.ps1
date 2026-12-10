@@ -90,6 +90,14 @@ foreach ($name in $requiredVcRuntimeDlls) {
     }
 }
 
+# Install the pinned build requirements with hashes enabled so a changed or
+# substituted wheel or sdist fails the build instead of entering the EXE.
+$buildRequirements = Join-Path $repo 'requirements-build.txt'
+& $pythonPath -I -m pip install --require-hashes --no-input --disable-pip-version-check --requirement $buildRequirements
+if ($LASTEXITCODE -ne 0) {
+    throw 'Installing the pinned build requirements with --require-hashes failed.'
+}
+
 $output = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDir)
 if (Test-Path -LiteralPath $output) {
     throw "Pass a new output directory: $output"
@@ -129,7 +137,20 @@ $nuitkaArgs = @(
     '--noinclude-dlls=*Qt6Pdf*.dll'
     '--nofollow-import-to=PySide6.QtPdf'
     '--nofollow-import-to=PySide6.QtPdfWidgets'
-    '--msvc=latest'
+    # The app imports QtCore, QtGui and QtWidgets only. Drop the Qt network and
+    # TLS stack, the OpenSSL libraries, the OpenSSL backed CPython extensions
+    # and the remote debugging helper to keep the shipped surface minimal.
+    '--nofollow-import-to=PySide6.QtNetwork'
+    '--nofollow-import-to=ssl'
+    '--nofollow-import-to=_ssl'
+    '--nofollow-import-to=_hashlib'
+    '--nofollow-import-to=_remote_debugging'
+    '--noinclude-qt-plugins=tls'
+    '--noinclude-dlls=*libssl-3.dll'
+    '--noinclude-dlls=*libcrypto-3.dll'
+    # Pin the installed MSVC toolset (Visual Studio 18 Community, MSVC 14.52
+    # / toolset 14.5) so the build does not silently change with the machine.
+    '--msvc=14.5'
     '--include-windows-runtime-dlls=yes'
     '--windows-console-mode=disable'
     '--product-name=Password Studio'
@@ -177,6 +198,23 @@ $pdfModules = $compilation.'nuitka-compilation-report'.module | Where-Object {
 }
 if ($pdfModules) {
     throw "Qt PDF modules remain in the compilation report: $($pdfModules.name -join ', ')"
+}
+$excludedFileNames = @(
+    'qt6network.dll', 'qtnetwork.pyd', 'libssl-3.dll', 'libcrypto-3.dll',
+    'ssl.pyd', '_ssl.pyd', '_hashlib.pyd', '_remote_debugging.pyd'
+)
+$excludedFiles = $files | Where-Object {
+    $excludedFileNames -contains $_.Name.ToLowerInvariant() -or
+    $_.FullName -match '[\\/]qt-plugins[\\/]tls[\\/]'
+}
+if ($excludedFiles) {
+    throw "Excluded network, TLS or OpenSSL files remain in the distribution: $($excludedFiles.FullName -join ', ')"
+}
+$excludedModules = $compilation.'nuitka-compilation-report'.module | Where-Object {
+    $_.name -match '^(PySide6\.QtNetwork|ssl|_ssl|_hashlib|_remote_debugging)$'
+}
+if ($excludedModules) {
+    throw "Excluded modules remain in the compilation report: $($excludedModules.name -join ', ')"
 }
 $requiredDlls = @(
     'qt6core.dll', 'qt6gui.dll', 'qt6widgets.dll', 'qt6svg.dll', 'vcruntime140.dll',

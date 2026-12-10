@@ -192,7 +192,7 @@ From the repository root, with the matching CPython on your PATH:
 $work = Join-Path $env:TEMP 'password-studio-1.0.0'
 python -m venv (Join-Path $work 'venv')
 $python = Join-Path $work 'venv\Scripts\python.exe'
-& $python -m pip install -r .\requirements-build.txt
+& $python -m pip install --require-hashes -r .\requirements-build.txt
 & $python -m pip install --no-deps .
 & $python -m pip check
 ```
@@ -260,8 +260,8 @@ The script copies all top-level `.txt` files into `PasswordStudio.dist/licenses`
 | `CPython.txt` | The complete `LICENSE.txt` from the selected Windows CPython distribution, including the Microsoft, bzip2, Zstandard and libffi sections. |
 | `CPython-incorporated-software.txt` | Copy this [checked-in file](CPython-incorporated-software.txt) into `-LicenseDir`. It contains the complete libmpdec, mimalloc and Mersenne Twister notices. |
 | `CPython-3.15.2-license-and-acknowledgements.txt` | The full Python 3.15.2 license and acknowledgements text published on python.org (History and License), including the sections on incorporated software. |
-| `CPython-HACL.txt` | The HACL* copyright and license notice from the same Windows CPython distribution. |
-| `CPython-XZ-Utils.txt` | The XZ Utils liblzma notice from the same Windows CPython distribution. |
+| `CPython-HACL.txt` | The HACL* copyright and license notice from the CPython source that the Windows build is compiled from. |
+| `CPython-XZ-Utils.txt` | The XZ Utils liblzma notice from the CPython source that the Windows build is compiled from. |
 | `zlib-ng.txt` | zlib-ng license and copyright text from the source matching the Windows CPython runtime. |
 | `OpenSSL-LICENSE.txt` and `OpenSSL-NOTICE.txt` | The full [OpenSSL license](https://www.openssl-library.org/source/license/) and applicable copyright and attribution notices from the version bundled with CPython. |
 | `Microsoft-VC-Redist.txt` | Applicable Microsoft terms for the actual [Visual C++ redistributable files](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files). |
@@ -284,6 +284,9 @@ the configuration, patches and scripts needed to rebuild the shipped libraries.
   History and cloud sync. Third-party clipboard managers and remote clipboard
   tools can still retain copies. The ownership check and clear are separate
   operations. Sleep can delay the timer, and a forced exit can prevent cleanup.
+- A crash or forced close cannot clear the clipboard, so a copied password can
+  stay there until another copy replaces it or you clear it yourself. Only a
+  normal exit and the 30-second timer clear it.
 - Recent holds up to five different, successfully copied passwords for this
   session. Copying one again leaves its position and time unchanged. Only one
   password is revealed at a time. Clear removes the list and masks the current

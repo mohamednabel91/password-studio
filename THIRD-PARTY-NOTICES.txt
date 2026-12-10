@@ -16,7 +16,10 @@ Code incorporated from other projects retains its own license.
 Qt's JPEG, TIFF and WebP support includes libjpeg-turbo (Independent JPEG
 Group and BSD notices, plus any applicable upstream zlib terms), libtiff
 (libtiff license) and libwebp (BSD 3-Clause). The Qt notices also cover the
-third-party code in the other Qt libraries and plugins in this ZIP.
+third-party code in the other Qt libraries and plugins in this ZIP. This ZIP
+ships only Qt Core, Qt Gui, Qt Widgets and Qt Svg with the platform, style,
+image format and icon engine plugins they need; Qt Network, the Qt TLS
+plugins and OpenSSL are not included.
   https://doc.qt.io/qt-6.12/licensing.html
   https://doc.qt.io/qt-6/licenses-used-in-qt.html
 
@@ -59,7 +62,7 @@ Replacing Qt DLLs on Windows
 
 Close Password Studio and keep an untouched copy of the extracted folder.
 In a second copy, replace the applicable Qt DLLs next to PasswordStudio.exe
-(e.g. qt6core.dll, qt6gui.dll, qt6network.dll, qt6widgets.dll or qt6svg.dll).
+(e.g. qt6core.dll, qt6gui.dll, qt6widgets.dll or qt6svg.dll).
 Use the same filenames and compatible Windows x64 release builds. Start with
 Qt 6.12.1 and a compatible MSVC/Qt ABI and build configuration. Keep matching
 plugins in their original subfolders under PySide6/qt-plugins. If the changed
@@ -91,15 +94,19 @@ licenses/CPython-3.15.2-license-and-acknowledgements.txt.
   https://docs.python.org/3.15/license.html
   https://sourceware.org/libffi/
 
-OpenSSL 3.5.9 (libcrypto-3.dll and libssl-3.dll) is licensed under Apache
-License 2.0. See licenses/OpenSSL-LICENSE.txt and licenses/OpenSSL-NOTICE.txt.
+The CPython build used here is linked against OpenSSL 3.5.9 and its Apache
+License 2.0 text is kept for completeness in licenses/OpenSSL-LICENSE.txt and
+licenses/OpenSSL-NOTICE.txt. The OpenSSL libraries (libcrypto-3.dll and
+libssl-3.dll) and the OpenSSL backed CPython extensions are not included in
+this ZIP.
   https://www.openssl-library.org/source/license/
 
 Microsoft Visual C++ v14 runtime for Windows x64
 
 All Microsoft VC++ runtime DLLs in this ZIP, both next to PasswordStudio.exe
 (msvcp140.dll, msvcp140_1.dll, msvcp140_2.dll, vcruntime140.dll and
-vcruntime140_1.dll) and in the shiboken6 folder, are unmodified copies
+vcruntime140_1.dll) and in the shiboken6 folder (msvcp140.dll, msvcp140_1.dll,
+msvcp140_2.dll and msvcp140_codecvt_ids.dll), are unmodified copies
 taken from the official Microsoft Visual Studio 2026 REDIST directory,
 VC\Redist\MSVC\14.52.37025\x64\Microsoft.VC145.CRT (file version
 14.52.37029.0). Password Studio is a free open-source project built by an

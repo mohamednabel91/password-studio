@@ -9,6 +9,7 @@
 
 """Verify that the packaged icon loads at application startup."""
 
+import os
 import subprocess
 import sys
 import tomllib
@@ -140,22 +141,17 @@ def test_icon_generator_check_reports_drift_without_writing(tmp_path):
     } == before
 
 
-@pytest.mark.parametrize("error", [OSError, AttributeError])
-def test_main_starts_when_windows_app_id_setup_fails(monkeypatch, error):
-    steps = Mock()
-    if error is OSError:
-        steps.set_app_id.side_effect = OSError("AppUserModelID call failed")
-        shell32 = SimpleNamespace(
-            SetCurrentProcessExplicitAppUserModelID=steps.set_app_id
-        )
-    else:
-        shell32 = SimpleNamespace()
+def _patch_app_startup(monkeypatch, steps, shell32):
     steps.load_dll.return_value = shell32
     monkeypatch.setattr(app_module, "sys", SimpleNamespace(platform="win32", argv=[]))
     monkeypatch.setattr(
         app_module,
         "ctypes",
-        SimpleNamespace(OleDLL=steps.load_dll, c_wchar_p=app_module.ctypes.c_wchar_p),
+        SimpleNamespace(
+            OleDLL=steps.load_dll,
+            c_wchar_p=app_module.ctypes.c_wchar_p,
+            c_long=app_module.ctypes.c_long,
+        ),
     )
 
     qt_app = steps.create_app.return_value
@@ -168,10 +164,32 @@ def test_main_starts_when_windows_app_id_setup_fails(monkeypatch, error):
     monkeypatch.setattr(app_module, "apply_theme", Mock())
     monkeypatch.setattr(app_module, "QObject", Mock())
     monkeypatch.setattr(app_module, "QIcon", Mock())
+    return qt_app, window
+
+
+@pytest.mark.parametrize("error", [OSError, AttributeError, None])
+def test_main_starts_when_windows_app_id_setup_fails(monkeypatch, error):
+    steps = Mock()
+    if error is OSError:
+        steps.set_app_id.side_effect = OSError("AppUserModelID call failed")
+        shell32 = SimpleNamespace(
+            SetCurrentProcessExplicitAppUserModelID=steps.set_app_id
+        )
+    elif error is AttributeError:
+        shell32 = SimpleNamespace()
+    else:
+        steps.set_app_id.return_value = -2147024891  # E_ACCESSDENIED
+        shell32 = SimpleNamespace(
+            SetCurrentProcessExplicitAppUserModelID=steps.set_app_id
+        )
+    qt_app, window = _patch_app_startup(monkeypatch, steps, shell32)
 
     assert app_module.main() == 7
-    assert steps.mock_calls[0] == call.load_dll("shell32")
-    if error is OSError:
+    expected_shell32 = Path(
+        os.environ.get("SystemRoot", "C:\\Windows"), "System32", "shell32.dll"
+    )
+    assert steps.mock_calls[0] == call.load_dll(str(expected_shell32))
+    if error is not AttributeError:
         steps.set_app_id.assert_called_once_with("MohamedNabel.PasswordStudio")
     steps.create_app.assert_called_once_with([])
     steps.create_window.assert_called_once_with()
