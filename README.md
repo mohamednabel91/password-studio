@@ -1,5 +1,7 @@
 # Password Studio
 
+[![tests](https://github.com/mohamednabel91/password-studio/actions/workflows/tests.yml/badge.svg)](https://github.com/mohamednabel91/password-studio/actions/workflows/tests.yml)
+
 ## Desktop Password Generator | v1.0.0
 
 I built Password Studio to generate passwords locally and control which
