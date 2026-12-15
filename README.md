@@ -231,18 +231,18 @@ with the project license, notices and supplied texts.
    local wheels. Use their full paths when prompted. The wheel install
    uses no index and leaves dependencies alone.
 
-```powershell
-$work = Join-Path $env:TEMP 'password-studio-1.0.0-modified'
-python -m venv (Join-Path $work 'venv')
-$python = Join-Path $work 'venv\Scripts\python.exe'
-$essentialsWheel = Read-Host 'Path to the modified PySide6 Essentials wheel'
-$shibokenWheel = Read-Host 'Path to the matching local shiboken6 wheel'
-& $python -m pip install Nuitka==4.4.2
-& $python -m pip install --no-index --no-deps $essentialsWheel $shibokenWheel
-& $python -m pip install --no-deps .
-& $python -m pip check
-& $python -c "import PySide6, shiboken6; print(PySide6.__file__, shiboken6.__file__)"
-```
+   ```powershell
+   $work = Join-Path $env:TEMP 'password-studio-1.0.0-modified'
+   python -m venv (Join-Path $work 'venv')
+   $python = Join-Path $work 'venv\Scripts\python.exe'
+   $essentialsWheel = Read-Host 'Path to the modified PySide6 Essentials wheel'
+   $shibokenWheel = Read-Host 'Path to the matching local shiboken6 wheel'
+   & $python -m pip install Nuitka==4.4.2
+   & $python -m pip install --no-index --no-deps $essentialsWheel $shibokenWheel
+   & $python -m pip install --no-deps .
+   & $python -m pip check
+   & $python -c "import PySide6, shiboken6; print(PySide6.__file__, shiboken6.__file__)"
+   ```
 
 3. Run the same build command with this environment and its own output
    directory and license inputs. The script uses your local bindings.
@@ -365,7 +365,7 @@ All tasks use `.venv\Scripts\python.exe` directly, so the environment does not
 need to be activated first.
 
 | Task | Shortcut | What it does |
-|---|---|---|
+| --- | --- | --- |
 | Full Check (format > lint > tests) | `Ctrl+Shift+B` | Ruff format, Ruff lint, then pytest with coverage; stops at the first failure |
 | 3. Pytest: all + coverage | Default test task | All tests with missing-lines coverage |
 | Pytest: current file | - | Tests in the file open in the editor |
