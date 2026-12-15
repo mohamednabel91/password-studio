@@ -2,7 +2,7 @@
 
 [![tests](https://github.com/mohamednabel91/password-studio/actions/workflows/tests.yml/badge.svg)](https://github.com/mohamednabel91/password-studio/actions/workflows/tests.yml)
 
-## Desktop Password Generator | v1.0.0
+## Desktop Password Generator | v1.1.0
 
 I built Password Studio to generate passwords locally and control which
 characters they contain. It shows a strength estimate as I change the options.
@@ -17,6 +17,14 @@ characters they contain. It shows a strength estimate as I change the options.
 - Hide or reveal the current password and see an estimated strength in bits.
 - Copy on demand and keep up to five distinct copied values in session memory.
 - Follow the system's Light or Dark theme.
+- Open a compact About window with the version, features and developer card.
+
+## About Window (v1.1.0)
+
+**About**, at the top right of the window, opens a compact About window. It
+shows the version, the key features, the latest updates, and a developer card
+with the author's MN logo and links to GitHub and the website. The logo
+follows the Light or Dark theme together with the rest of the window.
 
 ## Password Studio (v1.0.0)
 
@@ -26,6 +34,13 @@ password. **Copy** puts the current value on the clipboard and starts a
 See [Clipboard and Recent](#clipboard-and-recent) for cleanup limits.
 
 ## Version History
+
+### v1.1.0
+
+- Added an About window, opened from **About** at the top right.
+- Added the developer logo to the About window. It follows the Light and Dark
+  themes.
+- Added About and logo tests.
 
 ### v1.0.0 (release preparation)
 
@@ -108,6 +123,7 @@ password-studio/
 │   └── password_studio/
 │       ├── __init__.py
 │       ├── __main__.py
+│       ├── about.py
 │       ├── app.py
 │       ├── app_icon/  (SVG, PNG and ICO)
 │       ├── assets/
@@ -116,12 +132,14 @@ password-studio/
 │       │   │   ├── dark/   (SVG icons)
 │       │   │   └── light/  (SVG icons)
 │       │   └── light.qss
+│       ├── brand/  (developer logo, Light and Dark SVG)
 │       ├── clipboard.py
 │       ├── generator.py
 │       ├── main_window.py
 │       ├── recent.py
 │       └── theme.py
 ├── tests/
+│   ├── test_about.py
 │   ├── test_app_icon.py
 │   ├── test_copy_session.py
 │   ├── test_generator.py
@@ -396,6 +414,7 @@ Password Studio is MIT-licensed. See [LICENSE](LICENSE). Qt, PySide6 and
 shiboken6 use the GNU LGPL v3 in the planned standalone distribution. See
 [Third-Party Notices](THIRD-PARTY-NOTICES.txt) for component terms,
 corresponding source information, and Qt DLL replacement instructions.
+The MN logo is the author's personal mark and is not covered by the MIT licence.
 
 ---
 

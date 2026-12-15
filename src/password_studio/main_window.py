@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from password_studio.about import AboutDialog
 from password_studio.generator import (
     MAX_LENGTH,
     MIN_LENGTH,
@@ -212,6 +213,8 @@ class MainWindow(QWidget):
         self._page.addWidget(_divider())
         self._build_recent()
         self._page.addStretch(1)
+        # Built last so the password controls keep the first focus.
+        self._build_about_button()
 
         self._scroll = QScrollArea()
         self._scroll.setWidget(content)
@@ -397,6 +400,20 @@ class MainWindow(QWidget):
         self.recent_body.hide()
         self.set_recent_count(0)
 
+    def _build_about_button(self) -> None:
+        title = self._page.itemAt(0).widget()
+        self._page.removeWidget(title)
+        row = QHBoxLayout()
+        row.addWidget(title)
+        row.addStretch(1)
+        self.about_button = _with_role(QPushButton("About"), "link")
+        self.about_button.setAccessibleName("About Password Studio")
+        self.about_button.setToolTip("About Password Studio")
+        self.about_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.about_button.clicked.connect(self.show_about)
+        row.addWidget(self.about_button)
+        self._page.insertLayout(0, row)
+
     def _icon_button(self, name: str, checkable: bool = False) -> QToolButton:
         button = _with_role(QToolButton(), "icon")
         button.setCheckable(checkable)
@@ -419,6 +436,7 @@ class MainWindow(QWidget):
             *(row.switch for row in self._switch_rows()),
             self.recent_toggle,
             self.clear_button,
+            self.about_button,
         ]
         for first, second in zip(order, order[1:], strict=False):
             QWidget.setTabOrder(first, second)
@@ -564,6 +582,10 @@ class MainWindow(QWidget):
     def _on_color_scheme_changed(self, scheme: Qt.ColorScheme) -> None:
         self._theme = theme_name(scheme)
         self._update_icons()
+
+    def show_about(self) -> None:
+        """Open the About window over this window."""
+        AboutDialog(self).exec()
 
     def _update_icons(self) -> None:
         if not self._theme:
