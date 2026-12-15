@@ -157,11 +157,12 @@ $nuitkaArgs = @(
     '--file-description=Password Studio'
     '--company-name=Mohamed Nabel'
     '--copyright=(c) 2026 Mohamed Nabel'
-    '--product-version=1.0.0'
-    '--file-version=1.0.0'
+    '--product-version=1.1.0'
+    '--file-version=1.1.0'
     "--windows-icon-from-ico=$icon"
     "--include-data-dir=$package/assets=password_studio/assets"
     "--include-data-dir=$package/app_icon=password_studio/app_icon"
+    "--include-data-dir=$package/brand=password_studio/brand"
     "--output-dir=$output"
     '--output-folder-name=PasswordStudio'
     '--output-filename=PasswordStudio.exe'
@@ -250,7 +251,7 @@ foreach ($file in Get-ChildItem -LiteralPath $dist -Recurse -File | Where-Object
         throw "Microsoft VC++ runtime DLL does not match REDIST: $relative"
     }
 }
-foreach ($directory in 'assets', 'app_icon') {
+foreach ($directory in 'assets', 'app_icon', 'brand') {
     foreach ($file in Get-ChildItem -LiteralPath (Join-Path $package $directory) -Recurse -File) {
         $relative = [IO.Path]::GetRelativePath($package, $file.FullName)
         $bundled = Join-Path (Join-Path $dist 'password_studio') $relative
