@@ -9,6 +9,7 @@
 
 """Verify that the packaged icon loads at application startup."""
 
+import importlib.util
 import os
 import subprocess
 import sys
@@ -27,6 +28,28 @@ from password_studio import app as app_module
 NAME = "B-keyhole-shield"
 SIZES = (16, 24, 32, 48, 64, 128, 256)
 ROOT = Path(__file__).resolve().parents[1]
+# Qt picks SIMD code paths by host CPU, and they round antialiased edges and
+# alpha conversions slightly differently, so GitHub runners with another CPU
+# produce pixels a few levels off. Real drift from an SVG edit is far larger.
+PIXEL_TOLERANCE = 4
+
+
+def _max_channel_diff(first: QImage, second: QImage) -> int:
+    """Largest per-channel difference, compared in premultiplied ARGB."""
+    fmt = QImage.Format.Format_ARGB32_Premultiplied
+    first, second = first.convertToFormat(fmt), second.convertToFormat(fmt)
+    assert first.size() == second.size()
+    pairs = zip(bytes(first.constBits()), bytes(second.constBits()), strict=True)
+    return max((abs(a - b) for a, b in pairs), default=0)
+
+
+def _load_icon_builder():
+    spec = importlib.util.spec_from_file_location(
+        "build_icons", ROOT / "design/build_icons.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def test_icon_package_data_and_ico_frames():
@@ -54,9 +77,17 @@ def test_icon_package_data_and_ico_frames():
         frame = reader.read()
         assert (frame.width(), frame.height()) == (size, size)
         png = QImage(str(package / f"app_icon/png/{NAME}-{size}.png"))
-        assert frame.convertToFormat(
-            QImage.Format.Format_ARGB32
-        ) == png.convertToFormat(QImage.Format.Format_ARGB32)
+        assert _max_channel_diff(frame, png) <= PIXEL_TOLERANCE, size
+
+
+def test_committed_icon_exports_match_svg_sources():
+    builder = _load_icon_builder()
+    assets = ROOT / "src/password_studio/app_icon"
+    for size in SIZES:
+        source = f"{NAME}-{size}.svg" if size in (16, 24) else f"{NAME}.svg"
+        rendered = builder.render((assets / source).read_text(encoding="utf-8"), size)
+        png = QImage(str(assets / f"png/{NAME}-{size}.png"))
+        assert _max_channel_diff(rendered, png) <= PIXEL_TOLERANCE, size
 
 
 def test_non_windows_main_sets_both_icons_before_show(monkeypatch):
@@ -111,8 +142,8 @@ def test_icon_generator_check_reports_drift_without_writing(tmp_path):
             [*command, "--check", *args], capture_output=True, text=True, timeout=15
         )
 
-    result = check()
-    assert result.returncode == 0, result.stderr
+    # Byte-exact checks only hold on one host: compare against exports made
+    # here, not the committed ones (test_committed_icon_exports_match_svg_sources).
     missing_dir = tmp_path / "absent"
     result = check("--out", str(missing_dir))
     assert result.returncode == 1
