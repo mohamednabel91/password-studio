@@ -2,7 +2,7 @@
 
 [![tests](https://github.com/mohamednabel91/password-studio/actions/workflows/tests.yml/badge.svg)](https://github.com/mohamednabel91/password-studio/actions/workflows/tests.yml)
 
-## Desktop Password Generator | v1.1.0
+## Desktop Password Generator | v1.2.0
 
 I built Password Studio to generate passwords locally and control which
 characters they contain. It shows a strength estimate as I change the options.
@@ -14,10 +14,29 @@ characters they contain. It shows a strength estimate as I change the options.
 ## Features
 
 - Generate passwords from 8 to 64 characters with configurable character sets.
+- Switch to Passphrase mode for 4 to 10 random words that are easier to type.
 - Hide or reveal the current password and see an estimated strength in bits.
 - Copy on demand and keep up to five distinct copied values in session memory.
 - Follow the system's Light or Dark theme.
 - Open a compact About window with the version, features and developer card.
+
+## Passphrase Mode (v1.2.0)
+
+The **Password | Passphrase** switch at the top of the window changes what the
+generator makes. A passphrase is a row of random words, such as
+`river-candle-orbit-quiet-57`, which is easier to type and remember than a
+random string. The words come from the bundled EFF large wordlist, so it
+works offline.
+
+Choose 4 to 10 words with the **Words** slider (default 5). In **Options**,
+pick the **Separator** (`-`, `.`, `_` or Space), turn on **Capitalize words**,
+or **Add a number** from 0 to 99 at the end. Each mode keeps its own settings
+while the app is open, and Copy, Recent and clipboard cleanup work the same.
+
+Each word is picked at random from 7,776 words, so it adds log2(7776), about
+12.9 bits. Five words give about 65 bits, and the number adds log2(100),
+about 6.6 bits. Capitalize and the separator add nothing, because they are
+fixed choices rather than random ones.
 
 ## About Window (v1.1.0)
 
@@ -34,6 +53,14 @@ password. **Copy** puts the current value on the clipboard and starts a
 See [Clipboard and Recent](#clipboard-and-recent) for cleanup limits.
 
 ## Version History
+
+### v1.2.0
+
+- Added Passphrase mode with a **Password | Passphrase** switch: 4 to 10
+  words from the EFF large wordlist, a choice of separator, capitalized words
+  and an optional number.
+- The strength estimate covers passphrases too, 5 words is about 65 bits.
+- Added passphrase, word list and mode switch tests.
 
 ### v1.1.0
 
@@ -131,7 +158,8 @@ password-studio/
 │       │   ├── icons/
 │       │   │   ├── dark/   (SVG icons)
 │       │   │   └── light/  (SVG icons)
-│       │   └── light.qss
+│       │   ├── light.qss
+│       │   └── wordlist/  (EFF large wordlist)
 │       ├── brand/  (developer logo, Light and Dark SVG)
 │       ├── clipboard.py
 │       ├── generator.py
@@ -357,6 +385,21 @@ enabled by default and use the six characters `-_.+:=`. Set
 `avoid_ambiguous=True` to exclude `0O1lI|`. The strength estimate uses the most
 likely possible password for the selected length and options.
 
+For passphrases:
+
+```python
+from password_studio.generator import generate_passphrase, passphrase_bits
+
+generate_passphrase(words=5, separator="-", capitalize=False, add_number=False)
+passphrase_bits(5, add_number=False)  # about 64.6
+```
+
+`words` is an integer from 4 to 10. `separator` is one of `"-"`, `"."`, `"_"`
+or `" "`. `capitalize=True` upper-cases the first letter of every word, and
+`add_number=True` appends the separator and a number from 0 to 99. Other
+values raise `TypeError` or `ValueError`. `passphrase_bits` returns
+`words * log2(7776)`, plus `log2(100)` with the number.
+
 ## Code Quality
 
 ```powershell
@@ -415,6 +458,9 @@ shiboken6 use the GNU LGPL v3 in the planned standalone distribution. See
 [Third-Party Notices](THIRD-PARTY-NOTICES.txt) for component terms,
 corresponding source information, and Qt DLL replacement instructions.
 The MN logo is the author's personal mark and is not covered by the MIT licence.
+The passphrase word list is the EFF large wordlist by the Electronic Frontier
+Foundation, used under CC BY 3.0 US with the dice numbers removed
+([source](https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt)).
 
 ---
 
@@ -423,5 +469,5 @@ The MN logo is the author's personal mark and is not covered by the MIT licence.
 **Mohamed Nabel**  
 *Procurement & Operations Professional | Python Automation*
 
-[![LinkedIn](https://img.shields.io/badge/LinkedIn-Connect-0A66C2?style=flat&logo=linkedin)](https://www.linkedin.com/in/mohamed-abdeldayem-b80174a5)
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-Connect-0A66C2?style=flat&logo=linkedin)](https://www.linkedin.com/in/mohamed-nabel-abdeldayem-b80174a5)
 [![GitHub](https://img.shields.io/badge/GitHub-mohamednabel91-181717?style=flat&logo=github)](https://github.com/mohamednabel91)

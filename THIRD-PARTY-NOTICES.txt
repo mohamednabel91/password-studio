@@ -1,9 +1,21 @@
-Password Studio 1.1.0
+Password Studio 1.2.0
 Third-Party Notices for the Windows x64 Standalone ZIP
 
 Password Studio is available under the MIT License in LICENSE. The third-party
 components retain their own terms. Full license texts and copyright notices
 are in the licenses folder alongside PasswordStudio.exe.
+
+EFF large wordlist
+
+Passphrase mode uses the EFF large wordlist (7,776 words) by the Electronic
+Frontier Foundation, licensed under the Creative Commons Attribution 3.0
+United States License (CC BY 3.0 US). The dice numbers were removed and only
+the words are kept, one per line, in
+password_studio/assets/wordlist/eff_large_wordlist.txt. The words themselves
+are unchanged.
+  https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt
+  https://www.eff.org/dice
+  https://creativecommons.org/licenses/by/3.0/us/
 
 Qt 6.12.1, PySide6 6.12.1 and Shiboken 6.12.1
 

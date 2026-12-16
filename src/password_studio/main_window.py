@@ -9,7 +9,7 @@
 
 """Build the Indigo password window and link it to the generator."""
 
-from PySide6.QtCore import QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QSignalBlocker, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import (
     QFont,
     QGuiApplication,
@@ -21,6 +21,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QAbstractButton,
+    QButtonGroup,
     QCheckBox,
     QFrame,
     QHBoxLayout,
@@ -36,13 +37,20 @@ from PySide6.QtWidgets import (
 
 from password_studio.about import AboutDialog
 from password_studio.generator import (
+    DEFAULT_WORDS,
     MAX_LENGTH,
+    MAX_WORDS,
     MIN_LENGTH,
+    MIN_WORDS,
     generate_password,
+    passphrase_bits,
+    passphrase_parts,
     strength_bits,
 )
 from password_studio.theme import load_icon, theme_name
 
+PASSWORD_MODE = "password"
+PASSPHRASE_MODE = "passphrase"
 DEFAULT_LENGTH = 16
 WARN_BELOW_LENGTH = 12
 REGENERATE_DELAY_MS = 250
@@ -52,6 +60,8 @@ MIN_WIDTH = 380
 MASK_CHARACTER = "•"
 # Lets long values wrap inside the field. Display only, never part of the value.
 WRAP_POINT = "​"
+# Keeps a word that contains "-", such as "t-shirt", on one line.
+WORD_JOINER = "\u2060"
 
 SHELL_SAFE_HINT = "- _ . + : =  ·  safe to paste in terminals"
 SHELL_SAFE_OFF_HINT = "turn on Symbols to use"
@@ -62,6 +72,16 @@ RECENT_NOTE_TEXT = "This session only. Cleared after 5 min idle and on close."
 WARNING_TEXT = "Under 12 characters. Use 16 or more for important accounts."
 COPY_FAILED_TEXT = "Copy failed, try again"
 COPIED_TEXT = "Copied · clears in 30s"
+SEPARATOR_HINT = "Goes between the words"
+CAPITALIZE_HINT = "First letter of every word in capitals"
+ADD_NUMBER_HINT = "Adds a number from 0 to 99 at the end"
+# Value, button text and accessible name of each separator choice.
+SEPARATOR_CHOICES = (
+    ("-", "-", "Hyphen"),
+    (".", ".", "Period"),
+    ("_", "_", "Underscore"),
+    (" ", "Space", "Space"),
+)
 
 
 def _with_role(widget, role: str):
@@ -87,6 +107,17 @@ def _caption(text: str) -> QLabel:
 
 def _divider() -> QFrame:
     return _with_role(QFrame(), "divider")
+
+
+def _segment(text: str, name: str) -> QToolButton:
+    """One checkable segment of a switch, styled like the icon buttons."""
+    button = _with_role(QToolButton(), "icon")
+    button.setText(text)
+    button.setCheckable(True)
+    button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+    button.setAccessibleName(name)
+    button.setToolTip(name)
+    return button
 
 
 class _SwitchRow(QWidget):
@@ -190,6 +221,14 @@ class MainWindow(QWidget):
         self.setMinimumWidth(MIN_WIDTH)
 
         self._password = ""
+        self._parts: list[str] = []
+        self._separator = ""
+        self._mode = PASSWORD_MODE
+        # Each mode keeps its own slider value while the app is open.
+        self._slider_values = {
+            PASSWORD_MODE: DEFAULT_LENGTH,
+            PASSPHRASE_MODE: DEFAULT_WORDS,
+        }
         self._theme = ""
         self._ready = False
         self._regenerate_timer = QTimer(self)
@@ -205,6 +244,7 @@ class MainWindow(QWidget):
         self._page.setSpacing(16)
 
         self._page.addWidget(_label("Password Generator", "title"))
+        self._build_mode_switch()
         self._build_password_block()
         self._build_length_block()
         self._build_copy_block()
@@ -227,6 +267,9 @@ class MainWindow(QWidget):
         outer.addWidget(self._scroll)
 
         self._set_tab_order()
+        # The mode switch comes first in Tab order; the password controls keep
+        # the first focus.
+        self.show_button.setFocus()
 
         hints = QGuiApplication.styleHints()
         hints.colorSchemeChanged.connect(self._on_color_scheme_changed)
@@ -240,10 +283,33 @@ class MainWindow(QWidget):
 
     # ----- building ----------------------------------------------------
 
+    def _build_mode_switch(self) -> None:
+        self.mode_switch = QWidget()
+        self.mode_switch.setAccessibleName("Mode")
+        row = QHBoxLayout(self.mode_switch)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(4)
+        self.mode_group = QButtonGroup(self)
+        self.mode_buttons = {
+            PASSWORD_MODE: _segment("Password", "Password mode"),
+            PASSPHRASE_MODE: _segment("Passphrase", "Passphrase mode"),
+        }
+        for mode, button in self.mode_buttons.items():
+            button.setAccessibleDescription("Mode")
+            button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            self.mode_group.addButton(button)
+            row.addWidget(button, 1)
+            button.toggled.connect(
+                lambda checked, mode=mode: checked and self._apply_mode(mode)
+            )
+        self.mode_buttons[PASSWORD_MODE].setChecked(True)
+        self._page.addWidget(self.mode_switch)
+
     def _build_password_block(self) -> None:
         block = QVBoxLayout()
         block.setSpacing(8)
-        block.addWidget(_caption("Password"))
+        self.result_caption = _caption("Password")
+        block.addWidget(self.result_caption)
 
         self.password_label = _label("", "password")
         self.password_label.setWordWrap(True)
@@ -286,7 +352,8 @@ class MainWindow(QWidget):
         block = QVBoxLayout()
         block.setSpacing(4)
         top = QHBoxLayout()
-        top.addWidget(_caption("Length"))
+        self.length_caption = _caption("Length")
+        top.addWidget(self.length_caption)
         top.addStretch(1)
         self.length_value = _label()
         top.addWidget(self.length_value)
@@ -304,9 +371,11 @@ class MainWindow(QWidget):
         block.addWidget(self.length_slider)
 
         ends = QHBoxLayout()
-        ends.addWidget(_label(str(MIN_LENGTH), "hint"))
+        self.length_min_label = _label(str(MIN_LENGTH), "hint")
+        self.length_max_label = _label(str(MAX_LENGTH), "hint")
+        ends.addWidget(self.length_min_label)
         ends.addStretch(1)
-        ends.addWidget(_label(str(MAX_LENGTH), "hint"))
+        ends.addWidget(self.length_max_label)
         block.addLayout(ends)
         self._page.addLayout(block)
 
@@ -340,7 +409,12 @@ class MainWindow(QWidget):
         self._page.addLayout(header)
 
         self.options_body = QWidget()
-        body = QVBoxLayout(self.options_body)
+        options = QVBoxLayout(self.options_body)
+        options.setContentsMargins(0, 0, 0, 0)
+        options.setSpacing(0)
+
+        self.password_options_body = QWidget()
+        body = QVBoxLayout(self.password_options_body)
         body.setContentsMargins(0, 0, 0, 0)
         body.setSpacing(12)
         self.symbols_row = _SwitchRow("Symbols", "Adds punctuation characters")
@@ -351,12 +425,59 @@ class MainWindow(QWidget):
             body.addWidget(row)
         self.symbols_row.switch.setChecked(True)
         self.shell_safe_row.switch.setChecked(True)
+        options.addWidget(self.password_options_body)
+        self._build_passphrase_options()
+        options.addWidget(self.passphrase_options_body)
         self._page.addWidget(self.options_body)
 
-        for row in self._switch_rows():
+        for row in (*self._switch_rows(), *self._passphrase_switch_rows()):
             row.switch.toggled.connect(self._on_option_changed)
         self.options_toggle.toggled.connect(self._on_options_toggled)
         self.options_body.hide()
+
+    def _build_passphrase_options(self) -> None:
+        self.passphrase_options_body = QWidget()
+        body = QVBoxLayout(self.passphrase_options_body)
+        body.setContentsMargins(0, 0, 0, 0)
+        body.setSpacing(12)
+
+        separator = QHBoxLayout()
+        separator.setSpacing(12)
+        text = QVBoxLayout()
+        text.setSpacing(2)
+        text.addWidget(_label("Separator"))
+        separator_hint = _label(SEPARATOR_HINT, "hint")
+        separator_hint.setWordWrap(True)
+        text.addWidget(separator_hint)
+        separator.addLayout(text, 1)
+        self.separator_switch = QWidget()
+        self.separator_switch.setAccessibleName("Separator")
+        choices = QHBoxLayout(self.separator_switch)
+        choices.setContentsMargins(0, 0, 0, 0)
+        choices.setSpacing(4)
+        self.separator_group = QButtonGroup(self)
+        self.separator_buttons: dict[str, QToolButton] = {}
+        for value, label, name in SEPARATOR_CHOICES:
+            button = _segment(label, name)
+            button.setAccessibleDescription("Separator")
+            self.separator_group.addButton(button)
+            self.separator_buttons[value] = button
+            choices.addWidget(button)
+        self.separator_buttons["-"].setChecked(True)
+        separator.addWidget(self.separator_switch, 0, Qt.AlignmentFlag.AlignVCenter)
+        body.addLayout(separator)
+
+        self.capitalize_row = _SwitchRow("Capitalize words", CAPITALIZE_HINT)
+        self.add_number_row = _SwitchRow("Add a number", ADD_NUMBER_HINT)
+        for row in self._passphrase_switch_rows():
+            row.switch.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+            body.addWidget(row)
+
+        for button in self.separator_buttons.values():
+            button.toggled.connect(
+                lambda checked: checked and self._on_option_changed(checked)
+            )
+        self.passphrase_options_body.hide()
 
     def _build_recent(self) -> None:
         header = QHBoxLayout()
@@ -426,14 +547,21 @@ class MainWindow(QWidget):
     def _switch_rows(self) -> tuple[_SwitchRow, ...]:
         return (self.symbols_row, self.shell_safe_row, self.look_alikes_row)
 
+    def _passphrase_switch_rows(self) -> tuple[_SwitchRow, ...]:
+        return (self.capitalize_row, self.add_number_row)
+
     def _set_tab_order(self) -> None:
+        # Hidden controls are skipped, so both option sets can be listed.
         order = [
+            *self.mode_buttons.values(),
             self.show_button,
             self.refresh_button,
             self.length_slider,
             self.copy_button,
             self.options_toggle,
             *(row.switch for row in self._switch_rows()),
+            *self.separator_buttons.values(),
+            *(row.switch for row in self._passphrase_switch_rows()),
             self.recent_toggle,
             self.clear_button,
             self.about_button,
@@ -448,12 +576,35 @@ class MainWindow(QWidget):
         self.flush_pending()
         return self._password
 
+    @property
+    def mode(self) -> str:
+        """Return the mode in use, "password" or "passphrase"."""
+        return self._mode
+
+    def set_mode(self, mode: str) -> None:
+        """Switch to Password or Passphrase mode and generate a new value."""
+        if mode not in self.mode_buttons:
+            raise ValueError(f"Unknown mode {mode!r}.")
+        self.mode_buttons[mode].setChecked(True)
+
     def options(self) -> dict[str, bool]:
-        """Return the generator options selected on screen."""
+        """Return the password options selected on screen."""
         return {
             "symbols": self.symbols_row.switch.isChecked(),
             "shell_safe": self.shell_safe_row.switch.isChecked(),
             "avoid_ambiguous": self.look_alikes_row.switch.isChecked(),
+        }
+
+    def passphrase_options(self) -> dict[str, str | bool]:
+        """Return the passphrase options selected on screen."""
+        return {
+            "separator": next(
+                value
+                for value, button in self.separator_buttons.items()
+                if button.isChecked()
+            ),
+            "capitalize": self.capitalize_row.switch.isChecked(),
+            "add_number": self.add_number_row.switch.isChecked(),
         }
 
     def flush_pending(self) -> None:
@@ -475,6 +626,7 @@ class MainWindow(QWidget):
         """Remove the current value and cancel pending generation on close."""
         self._regenerate_timer.stop()
         self._password = ""
+        self._parts = []
         self.hide_password()
         self._update_password_view()
 
@@ -515,21 +667,51 @@ class MainWindow(QWidget):
 
     # ----- behaviour ---------------------------------------------------
 
+    def _is_passphrase(self) -> bool:
+        return self._mode == PASSPHRASE_MODE
+
     def _regenerate(self) -> None:
-        length = self.length_slider.value()
-        self._password = generate_password(length, **self.options())
+        count = self.length_slider.value()
+        if self._is_passphrase():
+            options = self.passphrase_options()
+            self._separator = options["separator"]
+            self._parts = passphrase_parts(
+                count, options["capitalize"], options["add_number"]
+            )
+            self._password = self._separator.join(self._parts)
+        else:
+            self._parts = []
+            self._password = generate_password(count, **self.options())
         self._update_password_view()
+
+    def shown_text(self) -> str:
+        """Return the revealed value with the points where it may wrap.
+
+        Display only: the wrap points are never part of the copied value.
+        """
+        if not self._parts:
+            return WRAP_POINT.join(self._password)
+        # Wrap only after a separator, never inside a word.
+        words = (
+            part.replace("-", f"{WORD_JOINER}-{WORD_JOINER}") for part in self._parts
+        )
+        return (self._separator + WRAP_POINT).join(words)
 
     def _update_password_view(self) -> None:
         shown = self.show_button.isChecked()
         size = len(self._password)
-        characters = self._password if shown else MASK_CHARACTER * size
-        self.password_label.setText(WRAP_POINT.join(characters))
+        if shown:
+            self.password_label.setText(self.shown_text())
+        else:
+            self.password_label.setText(WRAP_POINT.join(MASK_CHARACTER * size))
         state = "shown" if shown else "hidden"
         self.password_label.setAccessibleDescription(f"{size} characters, {state}")
 
     def _update_summary(self) -> None:
         if not self._ready:
+            return
+        if self._is_passphrase():
+            self._update_passphrase_summary()
             return
         length = self.length_slider.value()
         options = self.options()
@@ -550,8 +732,58 @@ class MainWindow(QWidget):
         )
         self._fit_height()
 
-    def _on_length_changed(self, _value: int) -> None:
+    def _update_passphrase_summary(self) -> None:
+        count = self.length_slider.value()
+        options = self.passphrase_options()
+        bits = passphrase_bits(count, options["add_number"])
+        self.strength_label.setText(f"Strength estimate ≈ {round(bits)} bits")
+        self.length_value.setText(f"{count} words")
+        self.length_slider.setAccessibleDescription(f"{count} words")
+        self.warning.setVisible(False)
+        self.options_summary.setVisible(False)
+        self._fit_height()
+
+    def _apply_mode(self, mode: str) -> None:
+        if mode == self._mode:
+            return
+        self._regenerate_timer.stop()
+        self._mode = mode
+        passphrase = self._is_passphrase()
+        noun = "Passphrase" if passphrase else "Password"
+        self.result_caption.setText(noun.upper())
+        self.password_label.setAccessibleName(noun)
+        self.length_caption.setText("WORDS" if passphrase else "LENGTH")
+        low, high = (MIN_WORDS, MAX_WORDS) if passphrase else (MIN_LENGTH, MAX_LENGTH)
+        with QSignalBlocker(self.length_slider):
+            self.length_slider.setRange(low, high)
+            self.length_slider.setPageStep(2 if passphrase else 4)
+            self.length_slider.setValue(self._slider_values[mode])
+        self.length_slider.setAccessibleName(
+            "Number of words" if passphrase else "Password length"
+        )
+        self.length_min_label.setText(str(low))
+        self.length_max_label.setText(str(high))
+        self.password_options_body.setVisible(not passphrase)
+        self.passphrase_options_body.setVisible(passphrase)
+        self._update_action_names()
+        self._update_summary()
+        self._regenerate()
+
+    def _update_action_names(self) -> None:
+        noun = "passphrase" if self._is_passphrase() else "password"
+        verb = "Hide" if self.show_button.isChecked() else "Show"
+        names = (
+            (self.show_button, f"{verb} {noun}"),
+            (self.refresh_button, f"Generate new {noun}"),
+            (self.copy_button, f"Copy {noun}"),
+        )
+        for button, name in names:
+            button.setAccessibleName(name)
+            button.setToolTip(name)
+
+    def _on_length_changed(self, value: int) -> None:
         # Labels follow the slider at once; the value follows once it settles.
+        self._slider_values[self._mode] = value
         self._update_summary()
         self._regenerate_timer.start()
 
@@ -561,9 +793,7 @@ class MainWindow(QWidget):
 
     def _on_show_toggled(self, shown: bool) -> None:
         self.flush_pending()
-        name = "Hide password" if shown else "Show password"
-        self.show_button.setAccessibleName(name)
-        self.show_button.setToolTip(name)
+        self._update_action_names()
         self._update_icons()
         self._update_password_view()
 

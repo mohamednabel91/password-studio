@@ -1,0 +1,2 @@
+# Keep the passphrase word list byte-for-byte as published in the report.
+src/password_studio/assets/wordlist/*.txt text eol=lf

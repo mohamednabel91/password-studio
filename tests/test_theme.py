@@ -39,7 +39,12 @@ def test_packaged_assets_match_indigo_build(tmp_path):
         timeout=30,
     )
 
-    bundled = {path.relative_to(ASSETS) for path in ASSETS.rglob("*") if path.is_file()}
+    # The word list lives in assets too but is not built from the Indigo tokens.
+    bundled = {
+        path.relative_to(ASSETS)
+        for path in ASSETS.rglob("*")
+        if path.is_file() and path.relative_to(ASSETS).parts[0] != "wordlist"
+    }
     regenerated = {
         path.relative_to(tmp_path) for path in tmp_path.rglob("*") if path.is_file()
     }
