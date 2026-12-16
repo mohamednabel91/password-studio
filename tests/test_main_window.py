@@ -23,7 +23,12 @@ from PySide6.QtWidgets import QApplication, QLabel
 
 from password_studio import main_window
 from password_studio.generator import SHELL_SAFE_SYMBOLS, strength_bits
-from password_studio.main_window import MASK_CHARACTER, WRAP_POINT, MainWindow
+from password_studio.main_window import (
+    MASK_CHARACTER,
+    WORD_JOINER,
+    WRAP_POINT,
+    MainWindow,
+)
 from password_studio.theme import apply_theme
 
 TOKENS = Path(__file__).resolve().parents[1] / "design/indigo/indigo.tokens.json"
@@ -416,3 +421,243 @@ def test_resizing_keeps_content_inside_the_window(window, qt_app, width):
     content = window._scroll.widget()
     assert content.width() <= window.width()
     assert window.minimumSizeHint().width() <= 380
+
+
+# ----- passphrase mode ---------------------------------------------------
+
+
+def test_mode_switch_defaults_to_password(window):
+    assert window.mode == "password"
+    assert window.mode_switch.accessibleName() == "Mode"
+    assert window.mode_buttons["password"].isChecked()
+    assert not window.mode_buttons["passphrase"].isChecked()
+    assert [button.text() for button in window.mode_buttons.values()] == [
+        "Password",
+        "Passphrase",
+    ]
+    assert window.result_caption.text() == "PASSWORD"
+
+
+def test_mode_switch_changes_caption_slider_and_options(window):
+    window.options_toggle.setChecked(True)
+    window.mode_buttons["passphrase"].click()
+    assert window.mode == "passphrase"
+    assert window.result_caption.text() == "PASSPHRASE"
+    assert window.password_label.accessibleName() == "Passphrase"
+    assert window.length_caption.text() == "WORDS"
+    slider = window.length_slider
+    assert (slider.minimum(), slider.maximum(), slider.value()) == (4, 10, 5)
+    assert slider.accessibleName() == "Number of words"
+    assert window.length_value.text() == "5 words"
+    assert (window.length_min_label.text(), window.length_max_label.text()) == (
+        "4",
+        "10",
+    )
+    assert window.strength_label.text() == "Strength estimate ≈ 65 bits"
+    assert window.password_options_body.isHidden()
+    assert not window.passphrase_options_body.isHidden()
+    assert window.warning.isHidden()
+    assert window.options_summary.isHidden()
+    assert [button.text() for button in window.separator_buttons.values()] == [
+        "-",
+        ".",
+        "_",
+        "Space",
+    ]
+    assert window.separator_switch.accessibleName() == "Separator"
+    assert window.capitalize_row.title.text() == "Capitalize words"
+    assert window.add_number_row.title.text() == "Add a number"
+    assert window.copy_button.text() == "Copy"
+
+    window.mode_buttons["password"].click()
+    assert window.result_caption.text() == "PASSWORD"
+    assert window.length_caption.text() == "LENGTH"
+    assert (slider.minimum(), slider.maximum(), slider.value()) == (8, 64, 16)
+    assert slider.accessibleName() == "Password length"
+    assert window.length_value.text() == "16 characters"
+    assert not window.password_options_body.isHidden()
+    assert window.passphrase_options_body.isHidden()
+    assert window.strength_label.text() == "Strength estimate ≈ 96 bits"
+
+
+def test_switching_modes_generates_at_once(window, monkeypatch):
+    calls = []
+    real = main_window.passphrase_parts
+    monkeypatch.setattr(
+        main_window,
+        "passphrase_parts",
+        lambda *args: calls.append(args) or real(*args),
+    )
+    before = window.current_password()
+    window.set_mode("passphrase")
+    assert calls == [(5, False, False)]
+    assert window._password != before
+    assert len(window._password.split("-")) >= 5
+    window.set_mode("password")
+    assert len(window._password) == 16
+
+
+def test_each_mode_keeps_its_slider_and_options(window):
+    window.length_slider.setValue(20)
+    window.look_alikes_row.switch.setChecked(True)
+    window.set_mode("passphrase")
+    window.length_slider.setValue(7)
+    window.capitalize_row.switch.setChecked(True)
+    window.separator_buttons["."].click()
+    window.set_mode("password")
+    assert window.length_slider.value() == 20
+    assert window.options()["avoid_ambiguous"] is True
+    assert len(window.current_password()) == 20
+    window.set_mode("passphrase")
+    assert window.length_slider.value() == 7
+    assert window.passphrase_options() == {
+        "separator": ".",
+        "capitalize": True,
+        "add_number": False,
+    }
+    words = window.current_password().split(".")
+    assert len(words) == 7
+    assert all(word[0].isupper() for word in words)
+
+
+def test_unknown_mode_raises(window):
+    with pytest.raises(ValueError, match="Unknown mode"):
+        window.set_mode("pin")
+
+
+@pytest.mark.parametrize(("value", "separator"), [("Space", " "), ("_", "_")])
+def test_separator_choice_generates_at_once(window, value, separator):
+    window.set_mode("passphrase")
+    next(
+        button for button in window.separator_buttons.values() if button.text() == value
+    ).click()
+    assert window.passphrase_options()["separator"] == separator
+    assert len(window._password.split(separator)) == 5
+
+
+def test_add_number_changes_strength_and_value(window):
+    window.set_mode("passphrase")
+    window.add_number_row.switch.setChecked(True)
+    assert window.strength_label.text() == "Strength estimate ≈ 71 bits"
+    assert window._password.rsplit("-", 1)[1].isdigit()
+    window.length_slider.setValue(10)
+    assert window.strength_label.text() == "Strength estimate ≈ 136 bits"
+    assert window.length_value.text() == "10 words"
+    assert len(window.current_password().split("-")) >= 11
+
+
+def test_passphrase_wraps_between_words_only(window, monkeypatch):
+    monkeypatch.setattr(
+        main_window, "passphrase_parts", lambda *_args: ["t-shirt", "river", "57"]
+    )
+    window.set_mode("passphrase")
+    assert window.current_password() == "t-shirt-river-57"
+    assert shown_text(window) == MASK_CHARACTER * 16
+    window.show_button.setChecked(True)
+    assert window.password_label.text() == (
+        f"t{WORD_JOINER}-{WORD_JOINER}shirt-{WRAP_POINT}river-{WRAP_POINT}57"
+    )
+    assert shown_text(window).replace(WORD_JOINER, "") == "t-shirt-river-57"
+    assert window.show_button.accessibleName() == "Hide passphrase"
+    assert window.refresh_button.accessibleName() == "Generate new passphrase"
+    assert window.copy_button.accessibleName() == "Copy passphrase"
+
+
+def test_refresh_makes_a_new_passphrase(window):
+    window.set_mode("passphrase")
+    seen = {window.current_password()}
+    for _ in range(3):
+        window.refresh_button.click()
+        seen.add(window.current_password())
+    assert len(seen) > 1
+
+
+def test_slider_change_in_passphrase_mode_waits_then_generates(window):
+    window.set_mode("passphrase")
+    window.length_slider.setValue(8)
+    assert window.length_value.text() == "8 words"
+    assert len(window.current_password().split("-")) >= 8
+
+
+def test_tab_order_reaches_mode_switch_and_passphrase_controls(window, qt_app):
+    # Each segmented switch is one Tab stop, on its selected segment.
+    window.set_mode("passphrase")
+    window.options_toggle.setChecked(True)
+    window.recent_toggle.setChecked(True)
+    window.set_recent_count(1)
+    window.show()
+    window.mode_buttons["passphrase"].setFocus()
+    qt_app.processEvents()
+    names = []
+    for _ in range(12):
+        names.append(qt_app.focusWidget().accessibleName())
+        window.focusNextChild()
+        qt_app.processEvents()
+    assert names == [
+        "Passphrase mode",
+        "Show passphrase",
+        "Generate new passphrase",
+        "Number of words",
+        "Copy passphrase",
+        "Options",
+        "Hyphen",
+        "Capitalize words",
+        "Add a number",
+        "Recent, 1 items",
+        "Clear recent passwords",
+        "About Password Studio",
+    ]
+
+
+def test_arrow_keys_move_through_segments_and_select(window, qt_app):
+    window.show()
+    window.mode_buttons["password"].setFocus()
+    qt_app.processEvents()
+    QTest.keyClick(qt_app.focusWidget(), Qt.Key.Key_Right)
+    assert window.mode == "passphrase"
+    assert qt_app.focusWidget() is window.mode_buttons["passphrase"]
+
+    window.options_toggle.setChecked(True)
+    window.separator_buttons["-"].setFocus()
+    qt_app.processEvents()
+    seen = []
+    for _ in range(3):
+        QTest.keyClick(qt_app.focusWidget(), Qt.Key.Key_Right)
+        seen.append(window.passphrase_options()["separator"])
+    assert seen == [".", "_", " "]
+    assert qt_app.focusWidget().accessibleName() == "Space"
+
+
+def test_space_key_switches_mode(window, qt_app):
+    window.show()
+    button = window.mode_buttons["passphrase"]
+    button.setFocus()
+    qt_app.processEvents()
+    QTest.keyClick(button, Qt.Key.Key_Space)
+    assert window.mode == "passphrase"
+
+
+@pytest.mark.skipif(not HAS_REAL_FONTS, reason="needs real fonts for text metrics")
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_longest_passphrase_fits_without_scrolling(qt_app, theme):
+    apply_theme(qt_app, theme)
+    window = MainWindow()
+    try:
+        window.show()
+        window.set_mode("passphrase")
+        window.options_toggle.setChecked(True)
+        window.add_number_row.switch.setChecked(True)
+        window.length_slider.setValue(10)
+        window.show_button.setChecked(True)
+        window.flush_pending()
+        qt_app.processEvents()
+        window._fit_height()
+        qt_app.processEvents()
+        content = window._scroll.widget()
+        screen = window.screen().availableGeometry().height() - 48
+        if content.sizeHint().height() <= screen:
+            assert window._scroll.verticalScrollBar().maximum() == 0
+        assert content.width() <= window.width()
+    finally:
+        window.close()
+        window.deleteLater()

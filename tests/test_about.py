@@ -122,7 +122,9 @@ def test_about_comes_after_clear_in_tab_order(window, qt_app):
 def test_about_shows_version_features_updates_and_links(dialog, monkeypatch):
     texts = [label.text() for label in dialog.findChildren(QLabel)]
     assert f"Version {__version__}" in texts
-    assert "•  Added the developer logo" in texts
+    assert "•  Added Passphrase mode" in texts
+    assert "•  Passphrases of 4 to 10 random words." in texts
+    assert about.UPDATES == ("Added Passphrase mode",)
     assert "Developed by Mohamed Nabel" in texts
     assert about.ROLE in texts
     assert "© 2026 Mohamed Nabel" in texts

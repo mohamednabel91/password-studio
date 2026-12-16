@@ -9,6 +9,9 @@
 
 """Test password generation, character options, and strength."""
 
+import re
+import secrets
+from importlib.resources import files
 from secrets import choice
 from string import ascii_lowercase, ascii_uppercase, digits, punctuation
 
@@ -16,10 +19,18 @@ import pytest
 
 from password_studio import generator
 from password_studio.generator import (
+    DEFAULT_WORDS,
     MAX_LENGTH,
+    MAX_WORDS,
     MIN_LENGTH,
+    MIN_WORDS,
+    SEPARATORS,
+    WORDLIST_RESOURCE,
+    generate_passphrase,
     generate_password,
+    passphrase_bits,
     strength_bits,
+    wordlist,
 )
 
 
@@ -153,3 +164,115 @@ def test_non_integer_lengths_raise(function, length):
 def test_strength_bits_rejects_out_of_range_lengths(length):
     with pytest.raises(ValueError, match="between"):
         strength_bits(length)
+
+
+# ----- passphrases -------------------------------------------------------
+
+
+def test_wordlist_has_7776_unique_lowercase_entries():
+    words = wordlist()
+    assert len(words) == 7776
+    assert len(set(words)) == 7776
+    assert all(re.fullmatch(r"[a-z-]+", word) for word in words)
+
+
+def test_wordlist_loads_once_through_importlib_resources():
+    resource = files("password_studio").joinpath(WORDLIST_RESOURCE)
+    assert resource.is_file()
+    assert tuple(resource.read_text("ascii").split()) == wordlist()
+    assert wordlist() is wordlist()
+
+
+def test_passphrase_words_are_picked_with_secrets(monkeypatch):
+    assert generator.choice is secrets.choice
+    assert generator.randbelow is secrets.randbelow
+    monkeypatch.setattr(generator, "choice", lambda _pool: "river")
+    assert generate_passphrase() == "river-river-river-river-river"
+
+
+@pytest.mark.parametrize("words", range(MIN_WORDS, MAX_WORDS + 1))
+def test_passphrase_has_the_requested_word_count(words):
+    assert len(generate_passphrase(words, separator=" ").split(" ")) == words
+
+
+def test_passphrase_default_is_five_words():
+    assert DEFAULT_WORDS == 5
+    assert len(generate_passphrase(separator=" ").split(" ")) == 5
+
+
+@pytest.mark.parametrize("separator", SEPARATORS)
+def test_passphrase_uses_the_separator(monkeypatch, separator):
+    assert SEPARATORS == ("-", ".", "_", " ")
+    monkeypatch.setattr(generator, "choice", lambda _pool: "orbit")
+    assert generate_passphrase(4, separator) == separator.join(["orbit"] * 4)
+
+
+def test_every_passphrase_word_comes_from_the_list():
+    known = set(wordlist())
+    for _ in range(200):
+        assert set(generate_passphrase(MAX_WORDS, separator=" ").split(" ")) <= known
+
+
+def test_capitalize_upper_cases_the_first_letter_of_every_word(monkeypatch):
+    picks = iter(["t-shirt", "river", "candle", "orbit"])
+    monkeypatch.setattr(generator, "choice", lambda _pool: next(picks))
+    assert generate_passphrase(4, capitalize=True) == "T-shirt-River-Candle-Orbit"
+
+
+def test_add_number_appends_separator_and_number_below_100(monkeypatch):
+    limits = []
+    monkeypatch.setattr(generator, "choice", lambda _pool: "quiet")
+    monkeypatch.setattr(
+        generator, "randbelow", lambda limit: limits.append(limit) or 57
+    )
+    assert generate_passphrase(4, ".", add_number=True) == "quiet.quiet.quiet.quiet.57"
+    assert limits == [100]
+
+
+def test_add_number_is_a_real_number_from_0_to_99():
+    for _ in range(200):
+        *words, number = generate_passphrase(4, " ", add_number=True).split(" ")
+        assert len(words) == 4
+        assert number.isdigit()
+        assert 0 <= int(number) <= 99
+        assert number == str(int(number))
+
+
+@pytest.mark.parametrize("words", [True, 5.0, "5", None])
+def test_non_integer_word_counts_raise(words):
+    with pytest.raises(TypeError, match="integer"):
+        generate_passphrase(words)
+    with pytest.raises(TypeError, match="integer"):
+        passphrase_bits(words)
+
+
+@pytest.mark.parametrize("words", [-1, 0, MIN_WORDS - 1, MAX_WORDS + 1])
+def test_out_of_range_word_counts_raise(words):
+    with pytest.raises(ValueError, match="between 4 and 10"):
+        generate_passphrase(words)
+    with pytest.raises(ValueError, match="between 4 and 10"):
+        passphrase_bits(words)
+
+
+@pytest.mark.parametrize(
+    ("separator", "error"),
+    [
+        ("", ValueError),
+        (",", ValueError),
+        ("--", ValueError),
+        ("\t", ValueError),
+        (None, TypeError),
+        (1, TypeError),
+    ],
+)
+def test_invalid_separators_raise(separator, error):
+    with pytest.raises(error, match="Separator"):
+        generate_passphrase(separator=separator)
+
+
+@pytest.mark.parametrize(
+    ("words", "add_number", "expected"),
+    [(5, False, 64.6), (5, True, 71.3), (4, False, 51.7), (10, True, 135.9)],
+)
+def test_passphrase_bits(words, add_number, expected):
+    assert passphrase_bits(words, add_number) == pytest.approx(expected, abs=0.05)

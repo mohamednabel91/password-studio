@@ -49,6 +49,8 @@ class RecentEntry:
 
     password: str = field(repr=False)
     copied_at: float
+    # The revealed text with its wrap points, so passphrases wrap between words.
+    shown: str = field(default="", repr=False, compare=False)
 
 
 class RecentPasswords:
@@ -62,11 +64,11 @@ class RecentPasswords:
         """Return the visible history in display order."""
         return tuple(self._entries)
 
-    def record(self, password: str, copied_at: float) -> bool:
+    def record(self, password: str, copied_at: float, shown: str = "") -> bool:
         """Add a distinct copy without moving or updating existing entries."""
         if any(entry.password == password for entry in self._entries):
             return False
-        self._entries.insert(0, RecentEntry(password, copied_at))
+        self._entries.insert(0, RecentEntry(password, copied_at, shown))
         del self._entries[RECENT_LIMIT:]
         return True
 
@@ -124,8 +126,10 @@ class _RecentRow(QFrame):
         shown = self.reveal_button.isChecked()
         password = self.entry.password
         length = len(password)
-        displayed = password if shown else MASK_CHARACTER * length
-        self.value.setText(WRAP_POINT.join(displayed))
+        if shown:
+            self.value.setText(self.entry.shown or WRAP_POINT.join(password))
+        else:
+            self.value.setText(WRAP_POINT.join(MASK_CHARACTER * length))
         state = "shown" if shown else "hidden"
         self.value.setAccessibleDescription(f"{length} characters, {state}")
         name = "Hide recent password" if shown else "Show recent password"
@@ -154,6 +158,7 @@ class CopySession(QObject):
         self._rows: list[_RecentRow] = []
         self._closed = False
         self._pending_copy: str | None = None
+        self._pending_shown = ""
 
         self._retry_timer = QTimer(self)
         self._retry_timer.setSingleShot(True)
@@ -180,29 +185,36 @@ class CopySession(QObject):
         app.installEventFilter(self)
 
     def _copy_current(self) -> None:
-        self._copy(self._window.current_password())
+        password = self._window.current_password()
+        self._copy(password, self._window.shown_text())
 
-    def _copy(self, password: str) -> None:
+    def _copy(self, password: str, shown: str = "") -> None:
         if self._closed or not password:
             return
         self._retry_timer.stop()
         self._pending_copy = None
         self._window.hide_copy_failure()
-        if not self._try_copy(password):
+        if not self._try_copy(password, shown):
             self._window.hide_copy_notice()
             self._pending_copy = password
+            self._pending_shown = shown
             self._retry_timer.start()
 
     def _retry_copy(self) -> None:
         password, self._pending_copy = self._pending_copy, None
-        if password is not None and not self._closed and not self._try_copy(password):
+        shown, self._pending_shown = self._pending_shown, ""
+        if (
+            password is not None
+            and not self._closed
+            and not self._try_copy(password, shown)
+        ):
             self._window.show_copy_failure()
 
-    def _try_copy(self, password: str) -> bool:
+    def _try_copy(self, password: str, shown: str = "") -> bool:
         if not self._clipboard.copy(password):
             return False
         self._window.show_copy_notice()
-        if self._recent.record(password, monotonic()):
+        if self._recent.record(password, monotonic(), shown):
             self._rebuild_rows()
         self._idle_timer.start()
         if not self._age_timer.isActive():
@@ -226,7 +238,9 @@ class CopySession(QObject):
                 lambda shown, row=row: self._reveal(row, shown)
             )
             row.copy_button.clicked.connect(
-                lambda _checked=False, row=row: self._copy(row.entry.password)
+                lambda _checked=False, row=row: self._copy(
+                    row.entry.password, row.entry.shown
+                )
             )
             self._window.recent_rows.addWidget(row)
             self._rows.append(row)
@@ -269,6 +283,7 @@ class CopySession(QObject):
         """Cancel the pending copy and empty Recent without touching the clipboard."""
         self._retry_timer.stop()
         self._pending_copy = None
+        self._pending_shown = ""
         self._window.hide_copy_failure()
         self._empty_recent()
 

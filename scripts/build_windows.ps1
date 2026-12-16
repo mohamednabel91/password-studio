@@ -157,9 +157,10 @@ $nuitkaArgs = @(
     '--file-description=Password Studio'
     '--company-name=Mohamed Nabel'
     '--copyright=(c) 2026 Mohamed Nabel'
-    '--product-version=1.1.0'
-    '--file-version=1.1.0'
+    '--product-version=1.2.0'
+    '--file-version=1.2.0'
     "--windows-icon-from-ico=$icon"
+    # Also ships the passphrase word list in assets/wordlist.
     "--include-data-dir=$package/assets=password_studio/assets"
     "--include-data-dir=$package/app_icon=password_studio/app_icon"
     "--include-data-dir=$package/brand=password_studio/brand"

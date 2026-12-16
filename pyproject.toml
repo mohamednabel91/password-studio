@@ -28,6 +28,7 @@ version = {attr = "password_studio.__version__"}
 password_studio = [
     "assets/*.qss",
     "assets/icons/*/*.svg",
+    "assets/wordlist/*.txt",
     "app_icon/*.svg",
     "app_icon/*.ico",
     "app_icon/png/*.png",

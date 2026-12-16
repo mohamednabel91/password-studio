@@ -47,15 +47,13 @@ ROLE = "Procurement & Operations Professional | Python Automation"
 COPYRIGHT = f"© 2026 {AUTHOR}"
 FEATURES = (
     "Strong random passwords from 8 to 64 characters.",
+    "Passphrases of 4 to 10 random words.",
     "Symbols, shell-safe symbols and look-alike filtering.",
     "Strength shown in bits, with a warning under 12 characters.",
     "Copy clears the clipboard after 30 seconds.",
     "Session-only Recent list, cleared when idle and on close.",
 )
-UPDATES = (
-    "Added an About window",
-    "Added the developer logo",
-)
+UPDATES = ("Added Passphrase mode",)
 LINKS = (
     ("GitHub", "https://github.com/mohamednabel91"),
     ("Website", "https://mohamed-nabel.pages.dev/"),

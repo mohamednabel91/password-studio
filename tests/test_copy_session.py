@@ -18,8 +18,14 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel
 
 from password_studio import app as app_module
+from password_studio import main_window
 from password_studio.clipboard import COPY_TOKEN_FORMAT, PasswordClipboard
-from password_studio.main_window import WRAP_POINT, MainWindow
+from password_studio.main_window import (
+    MASK_CHARACTER,
+    WORD_JOINER,
+    WRAP_POINT,
+    MainWindow,
+)
 from password_studio.recent import CopySession, RecentPasswords
 
 
@@ -489,3 +495,48 @@ def test_app_about_to_quit_clears_session_without_closing_window(qt_app, monkeyp
         qt_app.setApplicationName(previous_name)
         qt_app.setStyle(previous_style)
         qt_app.setStyleSheet(previous_stylesheet)
+
+
+def test_copy_and_recent_work_in_passphrase_mode(session):
+    window, clipboard, controller, fake = session
+    window.set_mode("passphrase")
+    assert window.copy_button.text() == "Copy"
+    window.copy_button.click()
+    copied_value = fake.data.text()
+    assert copied_value == window.current_password()
+    assert WRAP_POINT not in copied_value
+    assert len(copied_value.split("-")) >= 5
+    assert clipboard._timer.isActive()
+    assert not window.copy_notice.isHidden()
+    assert window.recent_rows.count() == 1
+    assert controller._recent.entries[0].password == copied_value
+
+
+def test_recent_row_wraps_a_passphrase_between_words(session, monkeypatch):
+    window, _, controller, fake = session
+    monkeypatch.setattr(
+        main_window, "passphrase_parts", lambda *_args: ["t-shirt", "river", "57"]
+    )
+    window.set_mode("passphrase")
+    window.recent_toggle.setChecked(True)
+    window.copy_button.click()
+    assert fake.data.text() == "t-shirt-river-57"
+    (row,) = controller._rows
+    assert row.value.text() == WRAP_POINT.join(MASK_CHARACTER * 16)
+    row.reveal_button.click()
+    assert row.value.text() == (
+        f"t{WORD_JOINER}-{WORD_JOINER}shirt-{WRAP_POINT}river-{WRAP_POINT}57"
+    )
+    window.set_mode("password")
+    row.copy_button.click()
+    assert fake.data.text() == "t-shirt-river-57"
+    assert len(controller._rows) == 1
+
+
+def test_recent_row_still_wraps_a_password_per_character(session):
+    window, _, controller, _ = session
+    window.recent_toggle.setChecked(True)
+    window.copy_button.click()
+    (row,) = controller._rows
+    row.reveal_button.click()
+    assert row.value.text() == WRAP_POINT.join(row.entry.password)
