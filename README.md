@@ -2,7 +2,7 @@
 
 [![tests](https://github.com/mohamednabel91/password-studio/actions/workflows/tests.yml/badge.svg)](https://github.com/mohamednabel91/password-studio/actions/workflows/tests.yml)
 
-## Desktop Password Generator | v1.2.0
+## Desktop Password Generator | v1.2.1
 
 I built Password Studio to generate passwords locally and control which
 characters they contain. It shows a strength estimate as I change the options.
@@ -19,6 +19,14 @@ characters they contain. It shows a strength estimate as I change the options.
 - Copy on demand and keep up to five distinct copied values in session memory.
 - Follow the system's Light or Dark theme.
 - Open a compact About window with the version, features and developer card.
+
+## About Brand Update (v1.2.1)
+
+The developer card in the About window now shows the new mn logo from brand
+kit v1.2. The files are exact copies of the kit's `mn-mark.svg` (Light) and
+`mn-mark-inverse.svg` (Dark), shown at 40 x 40 px, and they still switch with
+the theme. A LinkedIn link sits between GitHub and the website. Nothing else
+in the app changed.
 
 ## Passphrase Mode (v1.2.0)
 
@@ -53,6 +61,13 @@ password. **Copy** puts the current value on the clipboard and starts a
 See [Clipboard and Recent](#clipboard-and-recent) for cleanup limits.
 
 ## Version History
+
+### v1.2.1
+
+- Replaced the developer logo in the About window with the mn mark from brand
+  kit v1.2, Light and Dark.
+- Added a LinkedIn link to the About window: GitHub, LinkedIn, Website.
+- Updated the About tests for the new logo, its size and the three links.
 
 ### v1.2.0
 
