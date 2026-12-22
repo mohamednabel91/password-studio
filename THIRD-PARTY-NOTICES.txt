@@ -1,4 +1,4 @@
-Password Studio 1.2.0
+Password Studio 1.2.1
 Third-Party Notices for the Windows x64 Standalone ZIP
 
 Password Studio is available under the MIT License in LICENSE. The third-party

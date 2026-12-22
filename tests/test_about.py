@@ -23,13 +23,16 @@ from password_studio.theme import apply_theme
 
 ROOT = Path(__file__).resolve().parents[1]
 BRAND = ROOT / "src/password_studio/brand"
-# SHA-256 of the brand kit files these copies were taken from.
+# SHA-256 of the brand kit v1.2 files these copies were taken from:
+# mn-mark.svg (light) and mn-mark-inverse.svg (dark). Hashed with LF line
+# endings, so a CRLF checkout gives the same result.
 BRAND_KIT_SHA256 = {
-    "mn-logo-dark.svg": "9cbcac25d030d0cb334daacc16664a6bb1467fab06d7cb9cb689fa0acdfb4435",
-    "mn-logo-light.svg": "fa5ff74f30e107cecfc6fc2024e7a3fa6df9e745516c526e8b9881acb94c4882",
+    "mn-logo-dark.svg": "4cb33ae6998d29b85b7ee05f18c596185808abfd68b70e314262ed92d4ab7f13",
+    "mn-logo-light.svg": "46cbc46687fa5dd32501abcb6425b13bfc9f35c7a1abbf86d2c2cc7410d85784",
 }
-# Letter color of each logo file: white on dark, ink on light.
-LETTER_COLOR = {"dark": "#FFFFFF", "light": "#16181D"}
+# Line color of each logo file: paper on dark, ink on light.
+LETTER_COLOR = {"dark": "#F6F1E7", "light": "#101B2D"}
+NODE_COLOR = "#E8A33D"
 
 
 @pytest.fixture(scope="module")
@@ -71,7 +74,8 @@ def logo_colors(logo: QWidget) -> set[str]:
 
 @pytest.mark.parametrize("name", sorted(BRAND_KIT_SHA256))
 def test_logo_files_match_brand_kit(name):
-    digest = hashlib.sha256((BRAND / name).read_bytes()).hexdigest()
+    data = (BRAND / name).read_bytes().replace(b"\r\n", b"\n")
+    digest = hashlib.sha256(data).hexdigest()
     assert digest == BRAND_KIT_SHA256[name]
 
 
@@ -122,9 +126,20 @@ def test_about_comes_after_clear_in_tab_order(window, qt_app):
 def test_about_shows_version_features_updates_and_links(dialog, monkeypatch):
     texts = [label.text() for label in dialog.findChildren(QLabel)]
     assert f"Version {__version__}" in texts
-    assert "•  Added Passphrase mode" in texts
+    assert "•  New mn logo from brand kit v1.2" in texts
+    assert "•  Added the LinkedIn link" in texts
     assert "•  Passphrases of 4 to 10 random words." in texts
-    assert about.UPDATES == ("Added Passphrase mode",)
+    assert about.UPDATES == (
+        "New mn logo from brand kit v1.2",
+        "Added the LinkedIn link",
+    )
+    assert [name for name, _ in about.LINKS] == ["GitHub", "LinkedIn", "Website"]
+    assert dict(about.LINKS) == {
+        "GitHub": "https://github.com/mohamednabel91",
+        "LinkedIn": "https://www.linkedin.com/in/mohamed-nabel-abdeldayem-b80174a5/",
+        "Website": "https://mohamed-nabel.pages.dev/",
+    }
+    assert not any("wa.me" in url for _, url in about.LINKS)
     assert "Developed by Mohamed Nabel" in texts
     assert about.ROLE in texts
     assert "© 2026 Mohamed Nabel" in texts
@@ -143,8 +158,8 @@ def test_developer_logo_size_name_and_placement(dialog):
     assert logo is not None
     assert logo.isVisible()
     assert logo.accessibleName() == "Mohamed Nabel logo"
-    assert logo.height() == 28
-    assert logo.width() >= 48
+    assert logo.size() == about.DEVELOPER_LOGO_SIZE
+    assert logo.width() == logo.height() == 40
     name = dialog.developer_name
     logo_box = logo.geometry().translated(
         logo.parentWidget().mapTo(dialog, logo.pos()) - logo.pos()
@@ -164,4 +179,5 @@ def test_developer_logo_follows_the_theme(dialog, scheme, theme):
     assert dialog.logo_theme == theme
     colors = logo_colors(dialog.developer_logo)
     assert LETTER_COLOR[theme] in colors
-    assert "#E4572E" in colors
+    assert NODE_COLOR in colors
+    assert "#E4572E" not in colors

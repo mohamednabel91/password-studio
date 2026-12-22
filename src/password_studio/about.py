@@ -40,7 +40,7 @@ DEVELOPER_LOGOS = {
     "light": _PACKAGE / "brand" / "mn-logo-light.svg",
     "dark": _PACKAGE / "brand" / "mn-logo-dark.svg",
 }
-DEVELOPER_LOGO_SIZE = QSize(51, 28)
+DEVELOPER_LOGO_SIZE = QSize(40, 40)
 
 AUTHOR = "Mohamed Nabel"
 ROLE = "Procurement & Operations Professional | Python Automation"
@@ -53,9 +53,13 @@ FEATURES = (
     "Copy clears the clipboard after 30 seconds.",
     "Session-only Recent list, cleared when idle and on close.",
 )
-UPDATES = ("Added Passphrase mode",)
+UPDATES = (
+    "New mn logo from brand kit v1.2",
+    "Added the LinkedIn link",
+)
 LINKS = (
     ("GitHub", "https://github.com/mohamednabel91"),
+    ("LinkedIn", "https://www.linkedin.com/in/mohamed-nabel-abdeldayem-b80174a5/"),
     ("Website", "https://mohamed-nabel.pages.dev/"),
 )
 
