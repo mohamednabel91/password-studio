@@ -94,6 +94,7 @@ def test_logo_files_are_packaged():
     assert '"--include-data-dir=$package/brand=password_studio/brand"' in script
     assert "foreach ($directory in 'assets', 'app_icon', 'brand')" in script
     assert f"'--product-version={__version__}'" in script
+    assert f"'--file-version={__version__}'" in script
 
 
 def test_about_button_opens_the_about_window(window, monkeypatch):
@@ -126,12 +127,22 @@ def test_about_comes_after_clear_in_tab_order(window, qt_app):
 def test_about_shows_version_features_updates_and_links(dialog, monkeypatch):
     texts = [label.text() for label in dialog.findChildren(QLabel)]
     assert f"Version {__version__}" in texts
-    assert "•  New mn logo from brand kit v1.2" in texts
-    assert "•  Added the LinkedIn link" in texts
+    assert f"LATEST UPDATES (V{__version__})" in texts
+    assert "•  Clarified clipboard and Recent cleanup" in texts
+    assert "•  Clarified the strength estimate" in texts
+    assert "•  Strength estimate in bits, with a warning under 12 characters." in texts
+    assert (
+        "•  The clipboard clears 30 seconds after copying, only if "
+        "Password Studio still owns the copied content." in texts
+    )
+    assert (
+        "•  Recent is never saved to disk and clears after 5 minutes "
+        "of inactivity or normal exit." in texts
+    )
     assert "•  Passphrases of 4 to 10 random words." in texts
     assert about.UPDATES == (
-        "New mn logo from brand kit v1.2",
-        "Added the LinkedIn link",
+        "Clarified clipboard and Recent cleanup",
+        "Clarified the strength estimate",
     )
     assert [name for name, _ in about.LINKS] == ["GitHub", "LinkedIn", "Website"]
     assert dict(about.LINKS) == {

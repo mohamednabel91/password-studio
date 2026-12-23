@@ -49,13 +49,15 @@ FEATURES = (
     "Strong random passwords from 8 to 64 characters.",
     "Passphrases of 4 to 10 random words.",
     "Symbols, shell-safe symbols and look-alike filtering.",
-    "Strength shown in bits, with a warning under 12 characters.",
-    "Copy clears the clipboard after 30 seconds.",
-    "Session-only Recent list, cleared when idle and on close.",
+    "Strength estimate in bits, with a warning under 12 characters.",
+    "The clipboard clears 30 seconds after copying, only if "
+    "Password Studio still owns the copied content.",
+    "Recent is never saved to disk and clears after 5 minutes "
+    "of inactivity or normal exit.",
 )
 UPDATES = (
-    "New mn logo from brand kit v1.2",
-    "Added the LinkedIn link",
+    "Clarified clipboard and Recent cleanup",
+    "Clarified the strength estimate",
 )
 LINKS = (
     ("GitHub", "https://github.com/mohamednabel91"),

@@ -2,7 +2,7 @@
 
 [![tests](https://github.com/mohamednabel91/password-studio/actions/workflows/tests.yml/badge.svg)](https://github.com/mohamednabel91/password-studio/actions/workflows/tests.yml)
 
-## Desktop Password Generator | v1.2.1
+## Desktop Password Generator | v1.2.2
 
 I built Password Studio to generate passwords locally and control which
 characters they contain. It shows a strength estimate as I change the options.
@@ -19,6 +19,20 @@ characters they contain. It shows a strength estimate as I change the options.
 - Copy on demand and keep up to five distinct copied values in session memory.
 - Follow the system's Light or Dark theme.
 - Open a compact About window with the version, features and developer card.
+
+See the About window in [Light mode](docs/screenshots/password-studio-about-light.png)
+and [Dark mode](docs/screenshots/password-studio-about-dark.png).
+
+## About Wording Update (v1.2.2)
+
+The **About** window now describes the clipboard cleanup more precisely.
+The clipboard clears 30 seconds after copying if Password Studio still owns
+the copied content. Recent is kept in memory, cleared after five minutes of
+inactivity or normal exit, and never saved to disk. The strength figure is
+described as an estimate in bits.
+
+The README includes Light and Dark screenshots of the About window and
+updated Windows download and build instructions.
 
 ## About Brand Update (v1.2.1)
 
@@ -62,6 +76,12 @@ See [Clipboard and Recent](#clipboard-and-recent) for cleanup limits.
 
 ## Version History
 
+### v1.2.2
+
+- Clarified the clipboard and Recent cleanup and strength estimate in About.
+- Added Light and Dark About screenshots and updated the About tests.
+- Updated the Windows download, build and code quality instructions.
+
 ### v1.2.1
 
 - Replaced the developer logo in the About window with the mn mark from brand
@@ -97,24 +117,23 @@ See [Clipboard and Recent](#clipboard-and-recent) for cleanup limits.
 
 ## Download and Run on Windows
 
-The v1.0.0 standalone ZIP is pending publication. The steps below apply
-once the release download is available.
+Check the project's [GitHub Releases](https://github.com/mohamednabel91/password-studio/releases)
+page for Windows downloads.
 
-1. Download `PasswordStudio-windows-x64.zip` for Windows x64 from the project's
-   release page once it is published.
+1. If a Windows x64 standalone ZIP is available, download it.
 2. Extract the complete ZIP. Keep the EXE alongside the bundled DLLs and
    resource folders.
 3. Open `PasswordStudio.dist\PasswordStudio.exe`. The standalone build
    includes the Python runtime.
 
-From the folder containing the downloaded ZIP, you can also use PowerShell.
+You can also use PowerShell to extract the downloaded ZIP.
 
 ```powershell
-Expand-Archive -LiteralPath .\PasswordStudio-windows-x64.zip -DestinationPath .\PasswordStudio
+Expand-Archive -LiteralPath (Read-Host 'Path to the downloaded ZIP') -DestinationPath .\PasswordStudio
 & .\PasswordStudio\PasswordStudio.dist\PasswordStudio.exe
 ```
 
-The planned Windows EXE is unsigned. Microsoft Defender SmartScreen may warn
+The Windows build script produces an unsigned EXE. Microsoft Defender SmartScreen may warn
 about an unrecognized download. Verify the source and respect any warning or
 organization policy. [How SmartScreen evaluates downloads](https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation)
 
@@ -156,7 +175,7 @@ password-studio/
 │       ├── check_tokens.py
 │       ├── indigo.tokens.json
 │       └── theme_template.qss
-├── docs/screenshots/  (Light and Dark)
+├── docs/screenshots/  (main and About windows, Light and Dark)
 ├── scripts/
 │   └── build_windows.ps1
 ├── scratch/
@@ -252,7 +271,7 @@ release as the binary ZIP. [Nuitka's build requirements](https://nuitka.net/user
 From the repository root, with the matching CPython on your PATH:
 
 ```powershell
-$work = Join-Path $env:TEMP 'password-studio-1.0.0'
+$work = Join-Path $env:TEMP 'password-studio-1.2.2'
 python -m venv (Join-Path $work 'venv')
 $python = Join-Path $work 'venv\Scripts\python.exe'
 & $python -m pip install --require-hashes -r .\requirements-build.txt
@@ -293,7 +312,7 @@ with the project license, notices and supplied texts.
    uses no index and leaves dependencies alone.
 
    ```powershell
-   $work = Join-Path $env:TEMP 'password-studio-1.0.0-modified'
+   $work = Join-Path $env:TEMP 'password-studio-1.2.2-modified'
    python -m venv (Join-Path $work 'venv')
    $python = Join-Path $work 'venv\Scripts\python.exe'
    $essentialsWheel = Read-Host 'Path to the modified PySide6 Essentials wheel'
@@ -419,7 +438,7 @@ values raise `TypeError` or `ValueError`. `passphrase_bits` returns
 
 ```powershell
 ruff check .
-ruff format .
+ruff format --check .
 ```
 
 ## Testing
@@ -469,7 +488,7 @@ Available VS Code debug configurations:
 ## License
 
 Password Studio is MIT-licensed. See [LICENSE](LICENSE). Qt, PySide6 and
-shiboken6 use the GNU LGPL v3 in the planned standalone distribution. See
+shiboken6 use the GNU LGPL v3 in the Windows standalone build. See
 [Third-Party Notices](THIRD-PARTY-NOTICES.txt) for component terms,
 corresponding source information, and Qt DLL replacement instructions.
 The MN logo is the author's personal mark and is not covered by the MIT licence.
